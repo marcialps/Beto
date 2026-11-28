@@ -1,0 +1,1033 @@
+/* ============================================================
+   BOMBÁSTICO — popup público (até 2 ofertas) + combobox do admin
+   ------------------------------------------------------------
+   Carregado por bombastico.js em todas as páginas (o link é
+   injetado no <head>, então esta folha vence o CSS antigo que
+   ainda existe nas páginas já geradas).
+   ============================================================ */
+
+/* ---------- Overlay / backdrop ---------- */
+body.bombastico-open { overflow: hidden; }
+
+.bombastico-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bombastico-backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 44%, rgba(16, 185, 129, .18) 0%, rgba(16, 185, 129, 0) 46%),
+    radial-gradient(circle at 16% 82%, rgba(251, 191, 36, .12) 0%, rgba(251, 191, 36, 0) 42%),
+    radial-gradient(circle at 84% 16%, rgba(45, 212, 191, .12) 0%, rgba(45, 212, 191, 0) 42%),
+    rgba(2, 12, 9, .84);
+  -webkit-backdrop-filter: blur(14px) saturate(.85);
+  backdrop-filter: blur(14px) saturate(.85);
+  animation: bmbBackdropIn .45s ease both;
+}
+
+.bombastico-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+  background-size: 72px 72px;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 0%, transparent 78%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 0%, transparent 78%);
+  opacity: .55;
+  pointer-events: none;
+}
+
+.bombastico-overlay.is-exploding .bombastico-backdrop {
+  animation: bmbBackdropFlash .65s ease both;
+}
+
+/* ---------- Palco / bombas ---------- */
+.bombastico-fx {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.bombastico-fx.is-shaking {
+  animation: bmbShake .4s cubic-bezier(.36, .07, .19, .97) both;
+}
+
+.bombastico-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.bombastico-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(78vw, 520px);
+  height: min(78vw, 520px);
+  margin: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 211, 65, .34) 0%, rgba(2, 169, 92, .22) 42%, rgba(2, 169, 92, 0) 70%);
+  filter: blur(10px);
+  animation: bmbGlowPulse 1.25s ease-in-out both;
+  pointer-events: none;
+}
+
+.bombastico-bombs {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(30px, 10vw, 150px);
+}
+
+.bombastico-stage[data-count="2"] .bombastico-bombs {
+  gap: clamp(30px, 8vw, 150px);
+}
+
+.bombastico-bomb-slot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.bombastico-bomb-slot::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 240px;
+  height: 240px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 211, 65, .32) 0%, rgba(2, 169, 92, .16) 46%, transparent 70%);
+  filter: blur(8px);
+  pointer-events: none;
+  animation: bmbGlowPulse 1.25s ease-in-out both;
+}
+
+.bombastico-bomb-wrap {
+  position: relative;
+  z-index: 2;
+  width: 150px;
+  height: 170px;
+  filter: drop-shadow(0 22px 30px rgba(0, 0, 0, .5));
+  animation: bmbFall 1.15s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.bombastico-stage[data-count="2"] .bombastico-bomb-wrap {
+  width: 122px;
+  height: 138px;
+}
+
+.bombastico-bomb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.bombastico-bomb-shake {
+  transform-origin: 70px 100px;
+  animation: bmbBombShake .14s linear .82s 2;
+}
+
+.bombastico-fuse {
+  stroke-dasharray: 80;
+  animation: bmbFuse .38s linear infinite;
+}
+
+.bombastico-spark {
+  transform-origin: 92px 11px;
+  animation: bmbSpark .13s steps(2, end) infinite alternate;
+}
+
+.bombastico-teaser {
+  position: relative;
+  z-index: 2;
+  margin: 18px 0 0;
+  text-align: center;
+  color: #d1fae5;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .65);
+  animation: bmbTeaserIn .45s ease .4s both;
+}
+
+.bombastico-teaser span {
+  display: block;
+  margin-bottom: 3px;
+  font-size: clamp(24px, 4.6vw, 32px);
+  font-weight: 900;
+  letter-spacing: -.02em;
+  text-transform: none;
+  background: linear-gradient(92deg, #fde482 0%, #fbd341 42%, #a7f3d0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 18px rgba(251, 211, 65, .35));
+}
+
+.bombastico-overlay.is-exploding .bombastico-bomb-wrap {
+  animation: bmbBombOut .22s ease-in both;
+}
+
+.bombastico-overlay.is-exploding .bombastico-teaser {
+  animation: bmbTeaserOut .2s ease both;
+}
+
+/* ---------- Explosão ---------- */
+.bombastico-blast {
+  position: absolute;
+  z-index: 1;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.bombastico-blast-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 62vmax;
+  height: 62vmax;
+  margin: -31vmax 0 0 -31vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle,
+    rgba(253, 228, 130, .5) 0%,
+    rgba(251, 191, 36, .28) 22%,
+    rgba(16, 185, 129, .16) 46%,
+    transparent 68%);
+  filter: blur(6px);
+  mix-blend-mode: screen;
+  animation: bmbBlastGlow 1s cubic-bezier(.16, .84, .44, 1) both;
+}
+
+.bombastico-blast-flash {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 40vmax;
+  height: 40vmax;
+  margin: -20vmax 0 0 -20vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle,
+    rgba(255, 255, 255, .98) 0%,
+    rgba(255, 247, 205, .92) 9%,
+    rgba(253, 228, 130, .78) 20%,
+    rgba(251, 191, 36, .45) 34%,
+    rgba(16, 185, 129, .18) 54%,
+    transparent 72%);
+  filter: blur(2px);
+  mix-blend-mode: screen;
+  animation: bmbBlastFlash .72s cubic-bezier(.16, .84, .44, 1) both;
+}
+
+.bombastico-blast-core {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 24%, #fef3c7 45%, #fbbf24 70%, transparent 75%);
+  box-shadow:
+    0 0 26px 10px rgba(255, 255, 255, .85),
+    0 0 80px 30px rgba(251, 191, 36, .6);
+  animation: bmbBlastCore .5s ease-out both;
+}
+
+.bombastico-blast-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border: 2px solid rgba(255, 245, 200, .92);
+  border-radius: 50%;
+  box-shadow:
+    0 0 18px rgba(253, 228, 130, .9),
+    inset 0 0 18px rgba(253, 228, 130, .5);
+  animation: bmbBlastRing .8s cubic-bezier(.17, .84, .44, 1) both;
+}
+
+.bombastico-blast-ring-2 {
+  border-width: 1px;
+  border-color: rgba(94, 234, 212, .85);
+  animation-delay: .09s;
+}
+
+.bombastico-blast-rays {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 440px;
+  height: 440px;
+  margin: -220px 0 0 -220px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg,
+    rgba(255, 248, 214, .9) 0deg .9deg,
+    transparent .9deg 9deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 0 10%, #000 22%, rgba(0, 0, 0, .6) 45%, transparent 68%);
+  mask-image: radial-gradient(circle, transparent 0 10%, #000 22%, rgba(0, 0, 0, .6) 45%, transparent 68%);
+  mix-blend-mode: screen;
+  animation: bmbBlastRays .8s ease-out both;
+}
+
+.bombastico-blast-particles {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+
+.bombastico-blast-smoke {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 130px;
+  height: 130px;
+  margin: -65px 0 0 -65px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(203, 213, 225, .2) 0%, rgba(15, 23, 42, 0) 70%);
+  filter: blur(10px);
+  animation: bmbSmoke 1.1s ease-out both;
+}
+
+.bombastico-blast-smoke-late {
+  animation-delay: .12s;
+}
+
+.bombastico-particle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  border-radius: 999px;
+  background: var(--bomb-c, #fde482);
+  box-shadow:
+    0 0 6px var(--bomb-c, #fde482),
+    0 0 18px var(--bomb-c, #fde482);
+  animation: bmbParticle var(--bomb-dur, .9s) cubic-bezier(.12, .62, .32, 1) both;
+  will-change: transform, opacity;
+}
+
+.bombastico-spark-line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 15px;
+  margin-left: -1px;
+  border-radius: 999px;
+  background: linear-gradient(to top, #fff, var(--bomb-c, #fde482));
+  box-shadow: 0 0 8px var(--bomb-c, #fde482);
+  transform-origin: 50% 100%;
+  animation: bmbSparkLine var(--bomb-dur, .7s) cubic-bezier(.1, .7, .3, 1) both;
+  will-change: transform, opacity;
+}
+
+/* Compatibilidade com o markup antigo (JS em cache) */
+.bombastico-flash {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52vmax;
+  height: 52vmax;
+  margin: -26vmax 0 0 -26vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle,
+    #fff 0%,
+    #fde482 22%,
+    rgba(251, 211, 65, .9) 36%,
+    rgba(2, 169, 92, .6) 52%,
+    rgba(2, 169, 92, 0) 72%);
+  pointer-events: none;
+  mix-blend-mode: screen;
+  animation: bmbBlastFlash .6s ease-out both;
+}
+
+.bombastico-shockwave {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border: 2px solid rgba(253, 228, 130, .95);
+  border-radius: 50%;
+  box-shadow:
+    0 0 30px rgba(251, 211, 65, .75),
+    0 0 60px rgba(2, 169, 92, .45);
+  animation: bmbBlastRing .62s cubic-bezier(.17, .84, .44, 1) both;
+}
+
+.bombastico-particles {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+
+/* ---------- Card / ofertas ---------- */
+.bombastico-modal {
+  position: relative;
+  z-index: 3;
+  width: min(92vw, 400px);
+  margin: auto;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+  outline: none;
+  animation: bmbModalIn .65s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.bombastico-modal--multi {
+  width: min(94vw, 780px);
+}
+
+.bombastico-deal {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  align-items: stretch;
+}
+
+.bombastico-deal--multi {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 2vw, 20px);
+}
+
+.bombastico-offer-col {
+  min-width: 0;
+  display: flex;
+  animation: bmbOfferColIn .7s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.bombastico-offer-col:nth-child(2) {
+  animation-delay: .12s;
+}
+
+.bombastico-offer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: clamp(8px, 1.4vw, 14px);
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 26px;
+  background: linear-gradient(165deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .025) 45%, rgba(2, 169, 92, .08));
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, .4),
+    inset 0 1px 0 rgba(255, 255, 255, .08);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform .28s cubic-bezier(.16, 1, .3, 1), border-color .28s, box-shadow .28s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bombastico-offer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 18%, rgba(253, 228, 130, .14), transparent 55%);
+  pointer-events: none;
+  opacity: .9;
+}
+
+.bombastico-offer:hover {
+  transform: translateY(-4px);
+  border-color: rgba(253, 228, 130, .35);
+  box-shadow:
+    0 30px 70px rgba(0, 0, 0, .5),
+    0 0 40px rgba(251, 211, 65, .14),
+    inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+
+.bombastico-offer:active {
+  transform: translateY(-1px) scale(.99);
+}
+
+.bombastico-offer:focus-visible {
+  outline: 3px solid #fde482;
+  outline-offset: 5px;
+}
+
+.bombastico-media {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 20px;
+  background: transparent;
+}
+
+.bombastico-deal--multi .bombastico-media {
+  width: min(100%, 300px);
+  margin-inline: auto;
+}
+
+.bombastico-burst {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: auto;
+  height: auto;
+  transform: none;
+  pointer-events: none;
+  animation: bmbBurstIn .7s ease-out both;
+}
+
+.bombastico-burst::before {
+  content: "";
+  position: absolute;
+  inset: -8%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg,
+    rgba(253, 228, 130, .18) 0deg 1.5deg,
+    transparent 1.5deg 12deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 0 30%, #000 45%, transparent 72%);
+  mask-image: radial-gradient(circle, transparent 0 30%, #000 45%, transparent 72%);
+  animation: bmbRaysSpin 30s linear infinite;
+}
+
+.bombastico-burst::after {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(253, 228, 130, .28) 0%, rgba(2, 169, 92, .12) 45%, transparent 70%);
+  filter: blur(10px);
+  animation: bmbBurstPulse 3.2s ease-in-out infinite;
+}
+
+.bombastico-rays {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg,
+    rgba(253, 228, 130, .42) 0deg 2deg,
+    transparent 2deg 13deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 0 27%, #000 38%, #000 60%, transparent 74%);
+  mask-image: radial-gradient(circle, transparent 0 27%, #000 38%, #000 60%, transparent 74%);
+  opacity: .7;
+  animation: bmbRaysSpin 26s linear infinite;
+}
+
+.bombastico-wave {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44%;
+  height: 44%;
+  margin: -22% 0 0 -22%;
+  border: 3px solid rgba(253, 228, 130, .95);
+  border-radius: 50%;
+  box-shadow:
+    0 0 26px rgba(251, 211, 65, .65),
+    inset 0 0 24px rgba(2, 169, 92, .45);
+  opacity: 0;
+  animation: bmbOfferWave .85s cubic-bezier(.17, .84, .44, 1) .12s both;
+}
+
+.bombastico-wave-late {
+  border-color: rgba(60, 221, 151, .9);
+  animation-delay: .3s;
+}
+
+.bombastico-product-frame {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  animation: bmbProductIn .8s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.bombastico-media-fallback {
+  font-size: clamp(42px, 10vw, 64px);
+  color: #5eead4;
+  text-shadow: 0 0 26px rgba(2, 169, 92, .7);
+}
+
+.bombastico-media.has-image .bombastico-media-fallback {
+  display: none;
+}
+
+.bombastico-product-img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 2%;
+  object-fit: contain;
+  object-position: center;
+  transition: transform .35s ease;
+  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, .35));
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 0 52%, rgba(0, 0, 0, .92) 64%, transparent 84%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 0 52%, rgba(0, 0, 0, .92) 64%, transparent 84%);
+}
+
+.bombastico-offer:hover .bombastico-product-img {
+  transform: scale(1.045) translateY(-2px);
+}
+
+.bombastico-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 14px 4px 2px;
+  animation: bmbContentIn .55s cubic-bezier(.16, 1, .3, 1) .16s both;
+}
+
+.bombastico-product-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 100%;
+  color: #fff;
+  font-size: clamp(.95rem, 1.6vw, 1.15rem);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: .01em;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .8);
+}
+
+.bombastico-price {
+  display: inline-flex;
+  align-items: baseline;
+  margin-top: 8px;
+  color: #fde482;
+  font-size: clamp(1.7rem, 4.4vw, 2.6rem);
+  font-weight: 900;
+  letter-spacing: -.03em;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow:
+    0 2px 0 rgba(1, 77, 44, .95),
+    0 8px 26px rgba(0, 0, 0, .6),
+    0 0 34px rgba(251, 211, 65, .28);
+}
+
+.bombastico-deal--multi .bombastico-price {
+  font-size: clamp(1.35rem, 3vw, 2.05rem);
+}
+
+.bombastico-price-currency {
+  margin-right: .18em;
+  color: #b9f5d8;
+  font-size: .48em;
+  font-weight: 800;
+  letter-spacing: .02em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .5);
+}
+
+.bombastico-offer-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 6px 12px;
+  border: 1px solid rgba(253, 228, 130, .28);
+  border-radius: 999px;
+  background: rgba(253, 228, 130, .12);
+  color: #fde482;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  transition: background .2s, color .2s, border-color .2s;
+}
+
+.bombastico-offer:hover .bombastico-offer-cta {
+  background: #fbd341;
+  border-color: #fbd341;
+  color: #014d2c;
+}
+
+/* ---------- Botão fechar (um só para as duas ofertas) ---------- */
+.bombastico-close {
+  position: absolute;
+  z-index: 10;
+  top: -12px;
+  right: -12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(253, 228, 130, .4);
+  border-radius: 999px;
+  background: rgba(4, 20, 14, .92);
+  color: #fde482;
+  font-size: 16px;
+  cursor: pointer;
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, .55),
+    0 0 0 6px rgba(2, 169, 92, .08);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: transform .22s, background .22s, color .22s, border-color .22s;
+}
+
+.bombastico-close:hover {
+  background: #fbd341;
+  border-color: #fbd341;
+  color: #014d2c;
+  transform: rotate(90deg) scale(1.07);
+}
+
+.bombastico-close-icon {
+  display: block;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+
+.bombastico-close:focus-visible {
+  outline: 3px solid #fde482;
+  outline-offset: 4px;
+  border-radius: 999px;
+}
+
+/* ---------- Combobox do admin ---------- */
+.bombastico-combo-options.hidden {
+  display: none !important;
+}
+
+.bombastico-combo-options {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid #d1fae5;
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(6, 78, 59, .16);
+  animation: bmbComboIn .14s ease both;
+}
+
+.bombastico-combo-option {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #374151;
+  font-size: .875rem;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background .12s, color .12s;
+}
+
+.bombastico-combo-option:hover,
+.bombastico-combo-option.is-highlighted {
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.bombastico-combo-option.is-selected {
+  background: #dcfce7;
+  color: #166534;
+  font-weight: 700;
+}
+
+.bombastico-combo-option:focus-visible {
+  outline: 2px solid #fbd341;
+  outline-offset: -2px;
+}
+
+.bombastico-combo-note {
+  padding: 10px 12px;
+  color: #9ca3af;
+  font-size: .78rem;
+}
+
+/* ---------- Animações ---------- */
+@keyframes bmbBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes bmbBackdropFlash {
+  0% { background-color: rgba(2, 12, 9, .84); }
+  22% { background-color: rgba(6, 78, 59, .55); }
+  48% { background-color: rgba(2, 12, 9, .9); }
+  100% { background-color: rgba(2, 12, 9, .84); }
+}
+
+@keyframes bmbGlowPulse {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.55); }
+  62% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: .82; transform: translate(-50%, -50%) scale(1.08); }
+}
+
+@keyframes bmbFall {
+  0% { transform: translate3d(0, -120vh, 0) rotate(-14deg) scale(.92); opacity: 0; }
+  8% { opacity: 1; }
+  58% { transform: translate3d(0, 0, 0) rotate(2deg) scale(1); }
+  66% { transform: translate3d(0, -18px, 0) rotate(-2deg) scale(1.02); }
+  74% { transform: translate3d(0, 0, 0) rotate(1.4deg) scale(1); }
+  82% { transform: translate3d(0, -7px, 0) rotate(-.8deg) scale(1); }
+  90%, 100% { transform: translate3d(0, 0, 0) rotate(0) scale(1); }
+}
+
+@keyframes bmbBombShake {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  25% { transform: translateX(-3px) rotate(-1.2deg); }
+  75% { transform: translateX(3px) rotate(1.2deg); }
+}
+
+@keyframes bmbFuse {
+  0% { stroke-dashoffset: 0; opacity: 1; }
+  50% { stroke-dashoffset: -40; opacity: .75; }
+  100% { stroke-dashoffset: -80; opacity: 1; }
+}
+
+@keyframes bmbSpark {
+  from { transform: scale(.82); opacity: .85; }
+  to { transform: scale(1.18); opacity: 1; }
+}
+
+@keyframes bmbTeaserIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes bmbTeaserOut {
+  to { opacity: 0; transform: translateY(8px); }
+}
+
+@keyframes bmbBombOut {
+  to { opacity: 0; transform: scale(1.3); filter: brightness(4) blur(5px); }
+}
+
+@keyframes bmbShake {
+  10%, 90% { transform: translate3d(-2px, 0, 0); }
+  20%, 80% { transform: translate3d(3px, 1px, 0); }
+  30%, 50%, 70% { transform: translate3d(-5px, -2px, 0); }
+  40%, 60% { transform: translate3d(5px, 2px, 0); }
+}
+
+@keyframes bmbBlastGlow {
+  0% { transform: scale(.08); opacity: 0; }
+  10% { opacity: 1; }
+  55% { opacity: .72; }
+  100% { transform: scale(1.12); opacity: 0; }
+}
+
+@keyframes bmbBlastFlash {
+  0% { transform: scale(.06); opacity: 0; }
+  6% { opacity: 1; }
+  30% { opacity: .95; }
+  55% { opacity: .55; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
+@keyframes bmbBlastCore {
+  0% { transform: scale(.2); opacity: 1; }
+  60% { opacity: 1; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+@keyframes bmbBlastRing {
+  0% { transform: scale(.2); opacity: 1; }
+  70% { opacity: .5; }
+  100% { transform: scale(9); opacity: 0; }
+}
+
+@keyframes bmbBlastRays {
+  0% { transform: scale(.25) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: scale(1.15) rotate(28deg); opacity: 0; }
+}
+
+@keyframes bmbParticle {
+  0% { transform: translate3d(0, 0, 0) scale(.35) rotate(0deg); opacity: 0; }
+  8% { opacity: 1; }
+  70% { opacity: .95; }
+  100% { transform: translate3d(var(--tx, 0), calc(var(--ty, 0px) + 26px), 0) scale(.12) rotate(var(--bomb-rot, 160deg)); opacity: 0; }
+}
+
+@keyframes bmbSparkLine {
+  0% { transform: rotate(var(--rot, 0deg)) translateY(0) scaleY(.3); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: rotate(var(--rot, 0deg)) translateY(calc(var(--dist, 180px) * -1)) scaleY(1.5); opacity: 0; }
+}
+
+@keyframes bmbSmoke {
+  0% { transform: scale(.3); opacity: 0; }
+  15% { opacity: .8; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
+@keyframes bmbModalIn {
+  0% { opacity: 0; transform: scale(.7) translateY(24px); filter: blur(10px); }
+  60% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: none; filter: blur(0); }
+}
+
+@keyframes bmbOfferColIn {
+  0% { opacity: 0; transform: translateY(26px) scale(.94); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes bmbProductIn {
+  0% { opacity: 0; transform: scale(.35) rotate(-5deg); filter: brightness(2.6) saturate(.4) blur(5px); }
+  55% { opacity: 1; filter: brightness(1.35) saturate(1.1) blur(0); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+
+@keyframes bmbContentIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes bmbBurstIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes bmbBurstPulse {
+  0%, 100% { opacity: .55; transform: scale(.92); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+@keyframes bmbRaysSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes bmbOfferWave {
+  0% { transform: scale(.3); opacity: 0; }
+  14% { opacity: 1; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+
+@keyframes bmbComboIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Responsivo ---------- */
+@media (max-width: 640px) {
+  .bombastico-overlay { padding: 10px; }
+  .bombastico-modal { width: 100%; max-width: 380px; }
+  .bombastico-modal--multi { width: 100%; max-width: 560px; }
+  .bombastico-deal--multi { gap: 8px; }
+  .bombastico-offer { padding: 7px; border-radius: 20px; }
+  .bombastico-media { border-radius: 15px; }
+  .bombastico-content { padding-top: 9px; }
+  .bombastico-product-name { font-size: .82rem; }
+  .bombastico-price { font-size: clamp(1.7rem, 8vw, 2.3rem); }
+  .bombastico-deal--multi .bombastico-price { font-size: clamp(1.15rem, 5.2vw, 1.7rem); }
+  .bombastico-offer-cta { margin-top: 7px; padding: 4px 8px; font-size: .6rem; }
+  .bombastico-close { top: -8px; right: -6px; width: 38px; height: 38px; }
+  .bombastico-bombs { gap: 26px; }
+  .bombastico-stage[data-count="2"] .bombastico-bombs { gap: 22px; }
+  .bombastico-bomb-wrap,
+  .bombastico-stage[data-count="2"] .bombastico-bomb-wrap { width: 108px; height: 122px; }
+  .bombastico-teaser { font-size: 11px; }
+  .bombastico-teaser span { font-size: 19px; }
+}
+
+@media (max-height: 640px) and (min-width: 641px) {
+  .bombastico-modal { width: min(78vh, 380px); }
+  .bombastico-modal--multi { width: min(92vw, 720px); }
+  .bombastico-bomb-wrap { width: 110px; height: 124px; }
+  .bombastico-teaser span { font-size: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bombastico-bomb-wrap,
+  .bombastico-bomb-shake,
+  .bombastico-fuse,
+  .bombastico-spark,
+  .bombastico-glow,
+  .bombastico-bomb-slot::before,
+  .bombastico-teaser,
+  .bombastico-rays,
+  .bombastico-wave,
+  .bombastico-burst::before,
+  .bombastico-burst::after,
+  .bombastico-product-frame,
+  .bombastico-content,
+  .bombastico-offer-col {
+    animation: none !important;
+  }
+
+  .bombastico-flash,
+  .bombastico-shockwave,
+  .bombastico-blast-glow,
+  .bombastico-blast-flash,
+  .bombastico-blast-core,
+  .bombastico-blast-ring,
+  .bombastico-blast-rays,
+  .bombastico-blast-smoke,
+  .bombastico-particle,
+  .bombastico-spark-line,
+  .bombastico-modal,
+  .bombastico-backdrop,
+  .bombastico-overlay.is-exploding .bombastico-backdrop,
+  .bombastico-fx.is-shaking {
+    animation-duration: .01s !important;
+  }
+
+  .bombastico-close:hover,
+  .bombastico-offer:hover,
+  .bombastico-offer:hover .bombastico-product-img {
+    transform: none;
+  }
+}

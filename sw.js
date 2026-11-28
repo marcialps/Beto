@@ -1,7 +1,7 @@
 /* Agrovel — service worker com caminhos relativos ao escopo.
    Funciona tanto em https://agrovel.agr.br/ quanto em
    https://marcialps.github.io/Beto/. */
-const CACHE_NAME = 'agrovel-v20';
+const CACHE_NAME = 'agrovel-v24';
 const SCOPE = self.registration.scope;
 const STATIC_PATHS = [
   'index.html',
@@ -9,6 +9,7 @@ const STATIC_PATHS = [
   'firebase-config.js',
   'admin-config.js',
   'bombastico.js',
+  'css/bombastico.css',
   'css/style.css',
   'img/logo.webp'
 ];
@@ -76,6 +77,27 @@ const OFFLINE_RESPONSE = new Response(
   { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
 );
 
+// Navegacao: rede primeiro. O HTML estatico gerado pelo build (com title,
+// description e canonical da propria rota) tem prioridade. O index.html da
+// home fica apenas como fallback offline, nunca como resposta para uma URL
+// de produto/categoria/blog que existe no servidor.
+async function networkFirstNavigation(request) {
+  const cache = await openCache();
+  try {
+    const response = await fetch(request);
+    if (response && response.ok) {
+      try { cache.put(request, response.clone()); } catch (e) {}
+    }
+    return response;
+  } catch (e) {
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    const shell = await cache.match(scopeUrl('index.html'));
+    if (shell) return shell;
+    return OFFLINE_RESPONSE;
+  }
+}
+
 self.addEventListener('install', function (event) {
   event.waitUntil(
     openCache().then(function (cache) {
@@ -114,11 +136,10 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  // Navegacao: entrega o HTML em cache na hora e atualiza em segundo plano.
-  // O shell do index.html tem <base> recalculado por script, entao pode ser
-  // usado como fallback de qualquer rota (inclusive produto/blog).
+  // Navegacao: busca a pagina real na rede primeiro (HTML estatico da rota).
+  // O shell do index.html so e usado quando a rede falha e nao ha cache da URL.
   if (event.request.mode === 'navigate') {
-    event.respondWith(staleWhileRevalidate(event.request, scopeUrl('index.html')));
+    event.respondWith(networkFirstNavigation(event.request));
     return;
   }
 
