@@ -3219,9 +3219,89 @@ var featCarouselProgressTimer=null;
 var featCarouselIndex=0;
 var featCarouselLength=0;
 
-function featFormatPrice(v){
-  v=Number(v)||0;
-  return'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+// Estilos do carrossel de destaques. Ficam no app.js (e nao no index.html)
+// porque o catalogo tambem e renderizado dentro das paginas de categoria e
+// produto quando o usuario navega pelo SPA.
+function injectFeatStyles(){
+  if(document.getElementById('feat-carousel-styles')) return;
+  var style=document.createElement('style');
+  style.id='feat-carousel-styles';
+  style.textContent=`
+/* ===== Carrossel de destaques ===== */
+#featured-carousel{overflow:hidden;padding-bottom:2px}
+#featured-track .carousel-slide{padding:6px 6px 0}
+.feat-card{position:relative;display:grid;grid-template-columns:1.06fr .94fr;height:clamp(480px,38vw,540px);border-radius:28px;overflow:hidden;background:#f8fafc;box-shadow:0 28px 70px -22px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.07);cursor:pointer}
+.feat-card--flip{grid-template-columns:.94fr 1.06fr}
+.feat-card--flip .feat-media{order:2}
+.feat-card--flip .feat-info{order:1}
+.feat-media{position:relative;overflow:hidden;background:linear-gradient(150deg,#ffffff 0%,#f9fefb 55%,#effbf4 100%)}
+.feat-media-bg{position:absolute;inset:-14%;background-size:cover;background-position:center;filter:blur(46px) saturate(1.08);opacity:.22;transform:scale(1.18);pointer-events:none}
+.feat-media::before{content:'';position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse at 30% 18%,rgba(255,255,255,.55),transparent 62%);pointer-events:none}
+.feat-media-img{position:relative;z-index:2;transition:transform .7s cubic-bezier(.22,1,.36,1)}
+.feat-card:hover .feat-media-img{transform:scale(1.045)}
+.feat-media-sheen{position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(to right,rgba(249,254,251,.95),rgba(249,254,251,0) 15%,rgba(249,254,251,0) 85%,rgba(249,254,251,.95)),linear-gradient(to bottom,rgba(249,254,251,.95),rgba(249,254,251,0) 14%),linear-gradient(to top,rgba(5,46,22,.07),transparent 30%)}
+.feat-media--empty{display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#065f46,#052e16)}
+.feat-media-empty{position:relative;z-index:2;font-size:4rem;color:rgba(251,191,36,.65)}
+.feat-info{position:relative;display:flex;flex-direction:column;justify-content:center;padding:46px;background:linear-gradient(160deg,#052e16 0%,#14532d 55%,#065f46 100%);color:#fff;overflow:hidden}
+.feat-info::before{content:'';position:absolute;width:340px;height:340px;top:-130px;right:-120px;border-radius:50%;background:radial-gradient(circle,rgba(245,158,11,.3),transparent 66%);pointer-events:none}
+.feat-info::after{content:'';position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.14) 1px,transparent 1px);background-size:24px 24px;opacity:.22;pointer-events:none}
+.feat-info-inner{position:relative;z-index:1;display:flex;flex-direction:column;gap:16px}
+.feat-badges{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.feat-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:.72rem;font-weight:700;line-height:1;letter-spacing:.02em}
+.feat-pill--amber{background:#fbbf24;color:#052e16;box-shadow:0 10px 24px -10px rgba(251,191,36,.75)}
+.feat-pill--glass{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#dcfce7;font-weight:600;backdrop-filter:blur(8px)}
+.feat-title{margin:0;font-size:clamp(1.65rem,2.55vw,2.6rem);line-height:1.08;font-weight:800;letter-spacing:-.02em;color:#fff;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 3px 24px rgba(0,0,0,.25)}
+.feat-desc{margin:0;font-size:1rem;line-height:1.65;color:rgba(220,252,231,.84);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.feat-cta-row{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:6px}
+.feat-cta{display:inline-flex;align-items:center;gap:10px;background:#fbbf24;color:#052e16;font-weight:800;font-size:.95rem;padding:13px 22px;border-radius:14px;box-shadow:0 18px 34px -16px rgba(251,191,36,.8);transition:background .25s,transform .25s}
+.feat-card:hover .feat-cta{background:#fcd34d;transform:translateY(-1px)}
+.feat-cta-arrow{font-size:.8rem;transition:transform .25s}
+.feat-card:hover .feat-cta-arrow{transform:translateX(4px)}
+.feat-note{display:inline-flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;color:rgba(209,250,229,.72)}
+.feat-note i{color:#34d399}
+.feat-anim{opacity:0;transform:translateY(18px)}
+#featured-track .carousel-slide.is-active .feat-anim{animation:featRise .65s cubic-bezier(.22,1,.36,1) forwards;animation-delay:var(--feat-delay,0s)}
+@keyframes featRise{to{opacity:1;transform:none}}
+.feat-nav{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:16px}
+#featured-carousel .carousel-dots{position:static;left:auto;transform:none;margin:0;justify-content:center}
+#featured-carousel .carousel-progress{position:static;left:auto;right:auto;bottom:auto;width:160px;max-width:45%;height:3px;transform:scaleX(0);transform-origin:left center;border-radius:999px;transition:transform .1s linear}
+.feat-hero-inner{padding-top:22px;padding-bottom:20px}
+.feat-hero-head{margin-bottom:16px}
+@media (min-width:768px){
+  .feat-hero-inner{padding-top:30px;padding-bottom:26px}
+  .feat-hero-head{margin-bottom:22px}
+}
+#featured-carousel .carousel-arrow{width:46px;height:46px;background:rgba(6,46,26,.55);border-color:rgba(255,255,255,.28)}
+#featured-carousel .carousel-arrow:hover{background:rgba(6,46,26,.8)}
+@media (max-width:899px){
+  #featured-track .carousel-slide{padding:2px 0 0}
+  .feat-card{display:flex;flex-direction:column;height:auto;border-radius:22px;box-shadow:0 18px 44px -18px rgba(0,0,0,.6)}
+  .feat-card--flip .feat-media,.feat-card--flip .feat-info{order:initial}
+  .feat-media{height:min(52vh,330px);min-height:250px;flex:none}
+  .feat-media-img.img-contain{padding:2%!important}
+  .feat-media::before{background:radial-gradient(ellipse at 50% 20%,rgba(255,255,255,.35),transparent 60%)}
+  .feat-media-sheen{height:auto;background:linear-gradient(to right,rgba(249,254,251,.9),rgba(249,254,251,0) 7%,rgba(249,254,251,0) 93%,rgba(249,254,251,.9)),linear-gradient(to bottom,rgba(249,254,251,.9),rgba(249,254,251,0) 9%),linear-gradient(to top,rgba(5,46,22,.16),transparent 28%)}
+  .feat-info{padding:20px 18px 22px;background:linear-gradient(165deg,#052e16,#14532d)}
+  .feat-info::before{width:240px;height:240px;top:-120px;right:-100px}
+  .feat-info-inner{gap:11px}
+  .feat-badges{gap:6px}
+  .feat-pill{font-size:.66rem;padding:5px 10px}
+  .feat-title{font-size:1.32rem;line-height:1.15;-webkit-line-clamp:2}
+  .feat-desc{font-size:.86rem;line-height:1.5;-webkit-line-clamp:2}
+  .feat-cta-row{margin-top:2px;gap:10px}
+  .feat-cta{width:100%;justify-content:center;padding:12px 18px;font-size:.9rem}
+  .feat-note{display:none}
+  .feat-nav{margin-top:12px;gap:8px}
+  #featured-carousel .carousel-arrow{top:26%;width:34px;height:34px;font-size:13px}
+  #featured-carousel .carousel-arrow.prev{left:10px}
+  #featured-carousel .carousel-arrow.next{right:10px}
+}
+@media (prefers-reduced-motion: reduce){
+  #featured-track .carousel-slide.is-active .feat-anim{animation:none;opacity:1;transform:none}
+  .feat-card:hover .feat-media-img{transform:none}
+}
+`;
+  document.head.appendChild(style);
 }
 
 // FOCAL POINT: area de interesse da foto (percentuais x/y alinhados a p.images)
@@ -3307,20 +3387,57 @@ function productCardImgHTML(p){
   if(!src) return '<div class="w-full h-full flex items-center justify-center bg-green-50 text-green-200"><i class="fas fa-image text-4xl"></i></div>';
   return imgFrame(src,p,0,cardImgOpts(p,{alt:p.name,hover:true,pad:'6%',lazy:true}));
 }
-// Imagem do slide de produto do carrossel: a miniatura (480px) vira o src
-// padrao e a foto grande so entra no srcset para telas grandes. Antes o slide
-// baixava a foto de ~900px em qualquer aparelho, inclusive no celular.
-function carouselProductImgHTML(p,i){
+// Midia do slide de destaque: foto inteira (contain) ou corte escolhido pelo
+// admin (cover), sempre sobre um fundo desfocado da propria foto. O fundo
+// preenche as sobras laterais e faz a imagem "ocupar" o painel inteiro sem
+// cortar o produto.
+function carouselMediaHTML(opts){
+  opts=opts||{};
+  var src=opts.src||'';
+  var f=opts.focal||null;
+  if(!src){
+    return '<div class="feat-media feat-media--empty">'+
+      '<div class="feat-media-empty"><i class="fas '+(opts.icon||'fa-image')+'"></i></div>'+
+    '</div>';
+  }
+  var bg=/^https?:/i.test(src)?'<div class="feat-media-bg" style="background-image:url('+src+')" aria-hidden="true"></div>':'';
+  var style=f?'object-position:'+f.x+'% '+f.y+'%;':'padding:'+(opts.pad||'4%')+';';
+  var cls=f?'img-cover':'img-contain';
+  var attrs='';
+  if(opts.srcset) attrs+=' srcset="'+opts.srcset+'" sizes="'+(opts.sizes||'100vw')+'"';
+  if(opts.lazy) attrs+=' loading="lazy"';
+  if(opts.priority) attrs+=' fetchpriority="'+opts.priority+'"';
+  var img=opts.idb
+    ?'<img data-idb="'+src+'" decoding="async" alt="'+(opts.alt||'')+'" class="feat-media-img '+cls+'" style="'+style+'">'
+    :'<img src="'+src+'"'+attrs+' decoding="async" alt="'+(opts.alt||'')+'" class="feat-media-img '+cls+'" style="'+style+'">';
+  return '<div class="feat-media">'+bg+img+'<div class="feat-media-sheen"></div></div>';
+}
+// Imagem do produto no carrossel: a miniatura (480px) vira o src padrao e a
+// foto grande so entra no srcset para telas grandes. Antes o slide baixava a
+// foto de ~900px em qualquer aparelho, inclusive no celular.
+function carouselProductMediaHTML(p,i){
   var thumb=productThumbURL(p);
   var full=(p&&p.images&&p.images[0])||'';
   var src=thumb||full||'';
-  if(!src) return '<div class="w-full h-full flex items-center justify-center bg-green-50 text-green-200"><i class="fas fa-image text-5xl"></i></div>';
-  var opts={alt:p.name,hover:true,pad:'4%',fp:(i===0?'high':'low'),lazy:i>0};
+  var opts={src:src,focal:focalOf(p,0),alt:p.name,pad:'4%',priority:(i===0?'high':'low'),lazy:i>0};
   if(thumb&&full&&thumb!==full){
     opts.srcset=thumb+' 480w, '+full+' 900w';
-    opts.sizes='(max-width: 768px) 100vw, 1100px';
+    opts.sizes='(max-width: 899px) 100vw, 700px';
   }
-  return imgFrame(src,p,0,opts);
+  if(src&&String(src).indexOf('idb:')===0) opts.idb=true;
+  return carouselMediaHTML(opts);
+}
+function carouselCampaignMediaHTML(c,i){
+  var img=(c&&c.image)||'';
+  if(!img) return carouselMediaHTML({icon:'fa-star'});
+  return carouselMediaHTML({
+    src:img,
+    focal:{x:50,y:50},
+    alt:(c&&c.title)||'',
+    priority:(i===0?'high':'low'),
+    lazy:i>0,
+    idb:String(img).indexOf('idb:')===0
+  });
 }
 
 function getCarouselHighlights(){
@@ -3360,54 +3477,46 @@ function featuredProductCount(excludeId){
 }
 
 function carouselSlideForItem(item,i,total){
-  if(item&&item.type==='campaign'){
-    var c=item.c||{};
-    var img=c.image;
-    return'<div class="carousel-slide" data-slide="'+i+'">'+
-      '<div class="carousel-slide-inner cursor-pointer group" onclick="navigate(\'catalog\')">'+
-        '<div class="relative h-[480px] md:h-[520px] overflow-hidden rounded-3xl shadow-2xl bg-white">'+
-          (img?(String(img).indexOf('idb:')===0
-            ?'<img data-idb="'+img+'" decoding="async" alt="'+(c.title||'')+'" '+(i===0?'':'loading="lazy" ')+'class="img-contain" style="padding:5%">'
-            :'<img src="'+img+'" decoding="async" alt="'+(c.title||'')+'" '+(i===0?'':'loading="lazy" ')+'class="img-contain" style="padding:5%">')
-            :'<div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-green-900 via-green-800 to-emerald-900"><div class="text-6xl text-amber-400/80"><i class="fas fa-star"></i></div></div>')+
-          '<div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/10"></div>'+
-          '<div class="absolute inset-x-0 bottom-0 p-7 md:p-10">'+
-            '<div class="flex flex-wrap items-center gap-2 mb-3">'+
-              '<span class="carousel-fade-badge inline-flex items-center gap-1.5 bg-amber-500/95 text-green-950 text-xs font-bold px-3 py-1.5 rounded-full shadow-lg"><i class="fas fa-bullhorn"></i> Campanha '+(i+1)+'/'+total+'</span>'+
-            '</div>'+
-            (c.title?'<h2 class="carousel-fade-title text-2xl md:text-4xl lg:text-5xl font-bold text-white mb-2 md:mb-3 leading-tight drop-shadow">'+c.title+'</h2>':'')+
-            (c.text?'<p class="carousel-fade-copy line-clamp-2 text-white/80 text-sm md:text-base lg:text-lg mb-3 md:mb-5 max-w-xl leading-relaxed">'+c.text+'</p>':'')+
-            '<span class="inline-flex items-center gap-2 bg-white text-green-900 text-xs md:text-sm font-bold px-4 md:px-5 py-2 md:py-2.5 rounded-xl shadow-lg"><i class="fas fa-store"></i> Conhe\u00e7a a Agrovel</span>'+
-          '</div>'+
-        '</div>'+
-      '</div>'+
-    '</div>';
+  var isCampaign=!!(item&&item.type==='campaign');
+  var c=isCampaign?(item.c||{}):null;
+  var p=isCampaign?null:(item.p||item);
+  // No desktop as colunas alternam a cada slide: produto de um lado,
+  // informacoes do outro (e vice-versa no slide seguinte).
+  var flip=(i%2===1);
+  var media=isCampaign?carouselCampaignMediaHTML(c,i):carouselProductMediaHTML(p,i);
+  var title=isCampaign?(c.title||'Campanha Agrovel'):p.name;
+  var desc=isCampaign
+    ?(c.text||'Confira as novidades e as condi\u00e7\u00f5es especiais da Agrovel para o campo e o seu pet.')
+    :(p.description||'Produto de alta qualidade para o campo e seus animais.');
+  var badges='';
+  if(isCampaign){
+    badges='<span class="feat-pill feat-pill--amber"><i class="fas fa-bullhorn"></i> Campanha '+(i+1)+'/'+total+'</span>'+
+      '<span class="feat-pill feat-pill--glass"><i class="fas fa-store"></i> Agrovel</span>';
+  }else{
+    badges='<span class="feat-pill feat-pill--amber"><i class="fas fa-star"></i> Destaque '+(i+1)+'/'+total+'</span>'+
+      (p.category?'<span class="feat-pill feat-pill--glass">'+p.category+'</span>':'')+
+      (p.brand?'<span class="feat-pill feat-pill--glass">'+p.brand+'</span>':'');
   }
-  var p=item.p||item;
-  var price=featFormatPrice(p.price);
-  var oldPrice=p.oldPrice?featFormatPrice(p.oldPrice):'';
-  var discount=(p.oldPrice&&p.oldPrice>p.price)?Math.round((1-p.price/p.oldPrice)*100):0;
-  return'<div class="carousel-slide" data-slide="'+i+'">'+
-    '<div class="carousel-slide-inner cursor-pointer group" onclick="navigate(\'product\',{productId:\''+p.id+'\'})">'+
-      '<div class="relative h-[480px] md:h-[520px] overflow-hidden rounded-3xl shadow-2xl bg-white">'+
-        carouselProductImgHTML(p,i)+
-        '<div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/10"></div>'+
-        '<div class="absolute inset-x-0 bottom-0 p-7 md:p-10">'+
-          '<div class="flex flex-wrap items-center gap-2 mb-3">'+
-            '<span class="carousel-fade-badge inline-flex items-center gap-1.5 bg-amber-500/95 text-green-950 text-xs font-bold px-3 py-1.5 rounded-full shadow-lg"><i class="fas fa-star"></i> Destaque '+(i+1)+'/'+total+'</span>'+
-            '<span class="inline-flex items-center gap-1 bg-white/15 backdrop-blur-md text-white text-xs font-semibold px-3 py-1.5 rounded-full border border-white/25">'+p.category+'</span>'+
-            (p.brand?'<span class="inline-flex items-center gap-1 bg-white/15 backdrop-blur-md text-white text-xs font-semibold px-3 py-1.5 rounded-full border border-white/25">'+p.brand+'</span>':'')+
-          '</div>'+
-          '<h2 class="carousel-fade-title text-2xl md:text-4xl lg:text-5xl font-bold text-white mb-2 md:mb-3 leading-tight drop-shadow">'+p.name+'</h2>'+
-          '<p class="carousel-fade-copy line-clamp-2 text-white/80 text-sm md:text-base lg:text-lg mb-3 md:mb-5 max-w-xl leading-relaxed">'+(p.description||'Produto de alta qualidade para o campo e seus animais.')+'</p>'+
-          '<span class="inline-flex items-center gap-2 bg-white text-green-900 text-xs md:text-sm font-bold px-4 md:px-5 py-2 md:py-2.5 rounded-xl shadow-lg transition-transform group-hover:scale-105"><i class="fas fa-shopping-bag"></i> Ver Produto</span>'+
-        '</div>'+
-      '</div>'+
-    '</div>'+
+  var cta=isCampaign
+    ?'<span class="feat-cta"><i class="fas fa-store"></i> Conhe\u00e7a a Agrovel <i class="fas fa-arrow-right feat-cta-arrow"></i></span>'
+    :'<span class="feat-cta"><i class="fas fa-shopping-bag"></i> Ver produto <i class="fas fa-arrow-right feat-cta-arrow"></i></span>';
+  var note=isCampaign?'':'<span class="feat-note"><i class="fab fa-whatsapp"></i> Valores e disponibilidade sob consulta</span>';
+  var action=isCampaign?"navigate('catalog')":"navigate('product',{productId:'"+p.id+"'})";
+  return '<div class="carousel-slide'+(i===0?' is-active':'')+'" data-slide="'+i+'">'+
+    '<article class="feat-card'+(flip?' feat-card--flip':'')+'" onclick="'+action+'">'+
+      media+
+      '<div class="feat-info"><div class="feat-info-inner">'+
+        '<div class="feat-badges feat-anim" style="--feat-delay:.05s">'+badges+'</div>'+
+        '<h2 class="feat-title feat-anim" style="--feat-delay:.12s">'+title+'</h2>'+
+        '<p class="feat-desc feat-anim" style="--feat-delay:.19s">'+desc+'</p>'+
+        '<div class="feat-cta-row feat-anim" style="--feat-delay:.26s">'+cta+note+'</div>'+
+      '</div></div>'+
+    '</article>'+
   '</div>';
 }
 
 function renderFeaturedCarousel(featured){
+  injectFeatStyles();
   featCarouselIndex=0;
   featCarouselLength=featured.length;
   if(!featured.length){
@@ -3427,33 +3536,45 @@ function renderFeaturedCarousel(featured){
 
   return'<section class="relative bg-gradient-to-br from-green-900 via-green-800 to-emerald-900 text-white overflow-hidden">'+
     '<div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(245,158,11,0.12),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(16,185,129,0.15),transparent_55%)]"></div>'+
-    '<div class="relative max-w-7xl mx-auto px-4 py-14 md:py-20">'+
-      '<div class="text-center mb-8">'+
+    '<div class="relative max-w-7xl mx-auto px-4 feat-hero-inner">'+
+      '<div class="text-center feat-hero-head">'+
         '<div class="inline-flex items-center gap-2 bg-amber-500/90 text-green-950 px-5 py-2 rounded-full text-sm font-bold mb-4 shadow-lg"><i class="fas fa-medal"></i> Desde 1996 &bull; Iju&iacute; - RS</div>'+
-        '<h1 class="text-3xl md:text-5xl lg:text-6xl font-bold leading-tight mb-3">Mais que <span class="text-amber-400">Produtos, Soluções!</span></h1>'+
-        //'<p class="text-lg text-green-200 max-w-2xl mx-auto">Produtos selecionados para o campo e para o pet shop, com as melhores condições.</p>'+
+        '<h1 class="text-3xl md:text-5xl lg:text-6xl font-bold leading-tight">Mais que <span class="text-amber-400">Produtos, Soluções!</span></h1>'+
       '</div>'+
-      '<div class="carousel relative" id="featured-carousel" onmouseenter="featPause(true)" onmouseleave="featPause(false)">'+
+      '<div class="carousel relative" id="featured-carousel" tabindex="0" role="region" aria-roledescription="carrossel" aria-label="Destaques Agrovel" onmouseenter="featPause(true)" onmouseleave="featPause(false)">'+
         '<div class="carousel-track" id="featured-track">'+slides+'</div>'+
-        '<button class="carousel-arrow prev" onclick="featMove(-1)"><i class="fas fa-chevron-left"></i></button>'+
-        '<button class="carousel-arrow next" onclick="featMove(1)"><i class="fas fa-chevron-right"></i></button>'+
-        '<div class="carousel-dots" id="featured-dots">'+dots+'</div>'+
-        '<div class="carousel-progress" id="featured-progress" style="width:0%"></div>'+
+        '<button class="carousel-arrow prev" onclick="featMove(-1)" aria-label="Destaque anterior"><i class="fas fa-chevron-left"></i></button>'+
+        '<button class="carousel-arrow next" onclick="featMove(1)" aria-label="Pr\u00f3ximo destaque"><i class="fas fa-chevron-right"></i></button>'+
+        '<div class="feat-nav">'+
+          '<div class="carousel-dots" id="featured-dots">'+dots+'</div>'+
+          '<div class="carousel-progress" id="featured-progress"></div>'+
+        '</div>'+
       '</div>'+
     '</div>'+
   '</section>';
 }
 
-function featGoTo(i){
+function featGoTo(i,fromTimer){
   if(i<0||i>=featCarouselLength)return;
   featCarouselIndex=i;
   var track=document.getElementById('featured-track');
-  if(track)track.style.transform='translateX(-'+(i*100)+'%)';
+  if(track){
+    track.style.transform='translateX(-'+(i*100)+'%)';
+    var slides=track.querySelectorAll('.carousel-slide');
+    for(var s=0;s<slides.length;s++){
+      slides[s].classList.toggle('is-active',s===i);
+    }
+  }
   var dots=document.querySelectorAll('#featured-dots .carousel-dot');
   for(var d=0;d<dots.length;d++){
     dots[d].classList.toggle('active',d===i);
   }
-  featStartProgress();
+  // Navegacao manual ganha o ciclo completo de 6s de novo; o avanco
+  // automatico nao reinicia o intervalo (ele ja esta no ritmo certo).
+  if(!featPaused){
+    featStartProgress();
+    if(!fromTimer) featRestartTimer();
+  }
 }
 
 function featMove(dir){
@@ -3467,23 +3588,85 @@ function featStartProgress(){
   if(featCarouselProgressTimer)clearInterval(featCarouselProgressTimer);
   var start=Date.now();
   var duration=6000;
-  bar.style.width='0%';
+  bar.style.transform='scaleX(0)';
   featCarouselProgressTimer=setInterval(function(){
     var pct=Math.min(100,((Date.now()-start)/duration)*100);
-    bar.style.width=pct+'%';
+    bar.style.transform='scaleX('+(pct/100)+')';
     if(pct>=100){clearInterval(featCarouselProgressTimer);featCarouselProgressTimer=null;}
   },60);
+}
+
+function featRestartTimer(){
+  window.clearInterval(featCarouselTimer);
+  featCarouselTimer=null;
+  if(!featCarouselLength)return;
+  featCarouselTimer=setInterval(function(){
+    if(featPaused)return;
+    featGoTo((featCarouselIndex+1)%featCarouselLength,true);
+  },6000);
+}
+
+// Swipe horizontal no celular. Sem isso o carrossel so andava pelos botoes
+// pequenos; o gesto natural e arrastar o dedo.
+function featBindSwipe(){
+  var car=document.getElementById('featured-carousel');
+  if(!car||car._featSwipeBound)return;
+  car._featSwipeBound=true;
+  var x0=null,y0=null,t0=0;
+  car.addEventListener('touchstart',function(e){
+    if(e.touches.length!==1)return;
+    x0=e.touches[0].clientX;
+    y0=e.touches[0].clientY;
+    t0=Date.now();
+  },{passive:true});
+  car.addEventListener('touchend',function(e){
+    if(x0===null)return;
+    var t=e.changedTouches&&e.changedTouches[0];
+    if(t){
+      var dx=t.clientX-x0,dy=t.clientY-y0;
+      if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.15&&Date.now()-t0<900){
+        car._featSwiped=true;
+        setTimeout(function(){car._featSwiped=false;},450);
+        featMove(dx<0?1:-1);
+      }
+    }
+    x0=null;
+  },{passive:true});
+  // O arrasto nao deve abrir o produto no final do gesto.
+  car.addEventListener('click',function(e){
+    if(car._featSwiped){
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  },true);
+  // Teclado: o carrossel recebe o foco e as setas trocam de destaque.
+  car.addEventListener('keydown',function(e){
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+      e.preventDefault();
+      featMove(e.key==='ArrowLeft'?-1:1);
+    }
+  });
+  // Em desktop, focar o carrossel (ou os botoes internos) tambem pausa o
+  // autoplay para dar tempo de ler. Em toque, isso travaria depois de um toque.
+  if(window.matchMedia && window.matchMedia('(hover: hover)').matches){
+    car.addEventListener('focusin',function(){featPause(true);});
+    car.addEventListener('focusout',function(e){
+      if(!car.contains(e.relatedTarget)) featPause(false);
+    });
+  }
 }
 
 function featInit(){
   window.clearInterval(featCarouselTimer);
   featCarouselTimer=null;
   if(!document.getElementById('featured-track'))return;
+  featPaused=false;
+  featBindSwipe();
+  // Campanhas podem usar imagens salvas no IndexDB pelo painel; o catalogo
+  // nao resolvia essas referencias e o slide ficava sem foto.
+  try{ resolveIdbMedia(document.getElementById('featured-carousel')); }catch(e){}
+  featRestartTimer();
   featStartProgress();
-  featCarouselTimer=setInterval(function(){
-    if(featPaused)return;
-    featMove(1);
-  },6000);
 }
 
 function initTestimonialsCarousel(){
@@ -3543,9 +3726,20 @@ function initTestimonialsCarousel(){
 }
 var featPaused=false;
 function featPause(p){
-  featPaused=!!p;
-  var bar=document.getElementById('featured-progress');
-  if(bar){if(p){bar.style.width=bar.style.width;} }
+  p=!!p;
+  // No celular o navegador dispara mouseenter depois do toque: sem este
+  // guarda o autoplay ficaria parado para sempre apos o primeiro swipe.
+  if(p && window.matchMedia && window.matchMedia('(hover: none)').matches) return;
+  if(featPaused===p)return;
+  featPaused=p;
+  if(p){
+    window.clearInterval(featCarouselTimer);
+    featCarouselTimer=null;
+    if(featCarouselProgressTimer){clearInterval(featCarouselProgressTimer);featCarouselProgressTimer=null;}
+  }else{
+    featStartProgress();
+    featRestartTimer();
+  }
 }
 
 // ============================================================
@@ -7468,17 +7662,80 @@ function deleteHighlight(id){
   renderAdminSection();
 }
 
+// Estilos do popup de promoções. Injectados por app.js para valer tambem nas
+// paginas estaticas ja geradas (cada uma tem seu proprio <style> antigo).
+function injectPromoStyles(){
+  if(document.getElementById('promo-styles')) return;
+  var st=document.createElement('style');
+  st.id='promo-styles';
+  st.textContent=`
+/* ===== Pop-up de promoções ===== */
+body.promo-open{overflow:hidden}
+#promo-popup{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;overscroll-behavior:contain;-webkit-tap-highlight-color:transparent}
+#promo-popup .promo-backdrop{position:absolute;inset:0;z-index:1;background:radial-gradient(circle at 50% 32%,rgba(5,60,44,.62),rgba(1,12,8,.92) 72%),radial-gradient(circle at 14% 86%,rgba(251,191,36,.14),transparent 45%);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:promoBackdropIn .38s ease both;cursor:pointer}
+.promo-card{position:relative;z-index:2;width:100%;max-width:540px;max-height:calc(100vh - 40px);overflow:auto;border-radius:26px;background:linear-gradient(165deg,#052e16,#064e3b 60%,#022c22);box-shadow:0 40px 90px -20px rgba(0,0,0,.75);animation:promoCardIn .55s cubic-bezier(.16,1,.3,1) both;scrollbar-width:thin}
+.promo-card--video{max-width:760px}
+/* Promoção só com imagem: o card é do tamanho da foto, sem borda nem texto. */
+.promo-card--image{width:auto;max-width:100%;background:transparent;border-radius:18px}
+.promo-media-wrap{position:relative;overflow:hidden;border-radius:26px 26px 0 0;background:#000}
+.promo-media-wrap--full{border-radius:inherit}
+.promo-card--image .promo-media-wrap{border-radius:18px;background:transparent}
+.promo-media-video{display:block;width:100%;height:auto;max-height:min(70vh,660px);object-fit:contain;background:#000}
+.promo-media-img{display:block;width:auto;height:auto;max-width:100%;max-height:min(78vh,780px);margin-inline:auto;background:transparent}
+.promo-video-frame{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}
+.promo-video-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.promo-fb-frame{position:relative;width:100%;background:#000;overflow:hidden}
+.promo-fb-frame iframe{display:block;width:100%;border:0}
+.promo-title{display:block;font-size:1.1rem;font-weight:800;line-height:1.25;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.promo-text{margin:6px 0 0;font-size:.86rem;line-height:1.55;color:rgba(209,250,229,.86)}
+.promo-close{position:absolute;z-index:5;top:14px;right:14px;width:42px;height:42px;border:1px solid rgba(255,255,255,.28);border-radius:50%;background:rgba(4,20,12,.55);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.35);transition:background .2s,transform .2s,border-color .2s,color .2s}
+.promo-close:hover{background:#fbbf24;border-color:#fbbf24;color:#052e16;transform:rotate(90deg)}
+.promo-close:focus-visible{outline:3px solid #fde482;outline-offset:3px}
+.promo-close svg{width:18px;height:18px}
+.promo-empty{position:relative;overflow:hidden;padding:58px 28px 34px;background:linear-gradient(160deg,#03301f,#065f46 55%,#022c22);color:#fff;text-align:left}
+.promo-empty::before{content:'';position:absolute;width:260px;height:260px;top:-120px;right:-90px;border-radius:50%;background:radial-gradient(circle,rgba(253,224,71,.28),transparent 68%);animation:promoGlow 6s ease-in-out infinite}
+.promo-empty::after{content:'';position:absolute;width:220px;height:220px;bottom:-120px;left:-70px;border-radius:50%;background:radial-gradient(circle,rgba(94,234,212,.24),transparent 68%);animation:promoGlow 7s ease-in-out infinite reverse}
+.promo-empty-content{position:relative;z-index:2}
+.promo-empty-content .promo-title{font-size:clamp(1.25rem,4vw,1.7rem)}
+.promo-empty-content .promo-text{margin-top:9px;color:rgba(220,252,231,.9)}
+.promo-mark{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;margin-bottom:16px;border-radius:14px;background:linear-gradient(135deg,#fbbf24,#fde482);color:#052e16;font-size:1.1rem;box-shadow:0 14px 30px -12px rgba(251,191,36,.9)}
+@keyframes promoBackdropIn{from{opacity:0}to{opacity:1}}
+@keyframes promoCardIn{from{opacity:0;transform:scale(.9) translateY(22px);filter:blur(8px)}60%{opacity:1;filter:blur(0)}to{opacity:1;transform:none;filter:blur(0)}}
+@keyframes promoGlow{0%,100%{opacity:.6;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}
+@media (max-width:640px){
+  #promo-popup{padding:10px}
+  .promo-card{max-width:100%;max-height:calc(100vh - 20px);border-radius:20px}
+  .promo-card--image{border-radius:14px}
+  .promo-card--image .promo-media-wrap{border-radius:14px}
+  .promo-media-wrap{border-radius:20px 20px 0 0}
+  .promo-media-video{max-height:64vh}
+  .promo-media-img{max-height:78vh}
+  .promo-title{font-size:1rem}
+  .promo-text{font-size:.8rem}
+  .promo-close{top:10px;right:10px;width:38px;height:38px}
+  .promo-close svg{width:16px;height:16px}
+  .promo-empty{padding:52px 20px 28px}
+}
+@media (prefers-reduced-motion:reduce){
+  #promo-popup .promo-backdrop,.promo-card,.promo-empty::before,.promo-empty::after{animation:none!important}
+}
+`;
+  document.head.appendChild(st);
+}
+
 function promoCloseBtnHtml(){
-  return '<button onclick="closePromoPopup()" aria-label="Fechar" style="position:absolute;top:14px;right:14px;z-index:20;width:40px;height:40px;border-radius:50%;background:rgba(10,10,10,0.35);backdrop-filter:blur(8px);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;border:1px solid rgba(255,255,255,0.25);box-shadow:0 4px 14px rgba(0,0,0,0.25);transition:all .2s"><i class="fas fa-times"></i></button>';
+  return '<button type="button" class="promo-close" onclick="closePromoPopup()" aria-label="Fechar promoção" title="Fechar">'+
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path></svg>'+
+  '</button>';
 }
-function promoOverlayHtml(p){
-  if(!p.title&&!p.text) return '';
-  var h='<div style="position:absolute;left:0;right:0;bottom:0;z-index:10;padding:16px 18px;background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.4) 45%,rgba(0,0,0,0.82) 100%);color:#fff;text-align:left">';
-  if(p.title) h+='<div style="font-size:14px;font-weight:600;line-height:1.25;color:rgba(255,255,255,0.92);text-shadow:0 1px 6px rgba(0,0,0,0.5)">'+p.title+'</div>';
-  if(p.text) h+='<p style="margin:4px 0 0;font-size:12px;line-height:1.45;color:rgba(255,255,255,0.85);text-shadow:0 1px 6px rgba(0,0,0,0.5);max-width:460px">'+p.text+'</p>';
-  h+='</div>';
-  return h;
-}
+// Escape fecha o popup mesmo quando o foco esta fora dele. Se o Bombástico
+// estiver aberto, o Escape é dele (camada superior).
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Escape'||!document.getElementById('promo-popup')) return;
+  if(document.querySelector('#bombastico-root .bombastico-overlay')) return;
+  e.preventDefault();
+  closePromoPopup();
+});
 var _promoAutoShown=false;
 function markPromoDataReady(){
   showPromoPopup();
@@ -7487,6 +7744,7 @@ function markPromoDataReady(){
   if(!document.getElementById('promo-popup')) startDeferredProductsLoad();
 }
 function showPromoPopup(force){
+  injectPromoStyles();
   var promos=DB.promos();
   if(!Array.isArray(promos)) return;
   var active=promos.find(function(x){return x.active});
@@ -7505,59 +7763,70 @@ function showPromoPopup(force){
     var pv=String(pvid);
     var imgPoster=(pimg&&String(pimg).indexOf('idb:')!==0)?String(pimg):'';
     if(ytEmbedId(pv)){
-      mediaHtml='<div id="promo-youtube" style="aspect-ratio:16/9;background:#000;position:relative"></div>';
+      mediaHtml='<div id="promo-youtube" class="promo-video-frame"></div>';
     } else if(fbVideoUrl(pv)){
-      mediaHtml='<div id="promo-facebook" style="width:100%;background:#000;position:relative"></div>';
+      mediaHtml='<div id="promo-facebook" class="promo-fb-frame"></div>';
     } else if(pv.indexOf('idb:')===0){
-      mediaHtml='<video data-idb="'+pv+'" autoplay loop muted playsinline controls poster="'+imgPoster+'" style="width:100%;height:auto;max-height:min(72vh,620px);object-fit:contain;display:block;background:#000"></video>';
+      mediaHtml='<video data-idb="'+pv+'" class="promo-media-video" autoplay loop muted playsinline controls poster="'+imgPoster+'"></video>';
     } else {
-      mediaHtml='<video src="'+pv+'" autoplay loop muted playsinline controls poster="'+imgPoster+'" style="width:100%;height:auto;max-height:min(72vh,620px);object-fit:contain;display:block;background:#000"></video>';
+      mediaHtml='<video src="'+pv+'" class="promo-media-video" autoplay loop muted playsinline controls poster="'+imgPoster+'"></video>';
     }
   } else if(pimg){
     var ir=String(pimg);
-    if(ir.indexOf('idb:')===0) mediaHtml='<img data-idb="'+ir+'" fetchpriority="high" alt="" style="width:100%;height:auto;max-height:min(72vh,620px);object-fit:contain;display:block">';
-    else mediaHtml='<img src="'+ir+'" fetchpriority="high" alt="" style="width:100%;height:auto;max-height:min(72vh,620px);object-fit:contain;display:block">';
+    if(ir.indexOf('idb:')===0) mediaHtml='<img data-idb="'+ir+'" class="promo-media-img" fetchpriority="high" alt="">';
+    else mediaHtml='<img src="'+ir+'" class="promo-media-img" fetchpriority="high" alt="">';
   }
 
   var cardBody='';
   if(hasMedia){
-    cardBody='<div style="position:relative">'+
+    // Na promoção com mídia só aparecem a imagem/vídeo e o X de fechar.
+    cardBody='<div class="promo-media-wrap promo-media-wrap--full">'+
       promoCloseBtnHtml()+
       mediaHtml+
-      promoOverlayHtml(active)+
     '</div>';
   } else {
-    cardBody='<div style="position:relative;overflow:hidden;background:linear-gradient(160deg,#03301f 0%,#065f46 55%,#059669 100%);padding:48px 26px 28px;color:#fff;text-align:left">'+
-      '<span style="position:absolute;top:-60px;right:-60px;width:230px;height:230px;border-radius:50%;background:rgba(253,224,71,0.18);filter:blur(6px)"></span>'+
-      '<span style="position:absolute;bottom:-80px;left:-40px;width:210px;height:210px;border-radius:50%;background:rgba(255,255,255,0.14);filter:blur(6px)"></span>'+
+    cardBody='<div class="promo-empty">'+
       promoCloseBtnHtml()+
-      '<div style="position:relative;z-index:2">'+
-        (active.title?'<div style="font-size:15px;font-weight:600;line-height:1.25;color:rgba(255,255,255,0.92);text-shadow:0 1px 6px rgba(0,0,0,0.3)">'+active.title+'</div>':'')+
-        (active.text?'<p style="margin:8px 0 0;font-size:13px;line-height:1.55;color:rgba(255,255,255,0.85)">'+active.text+'</p>':'')+
+      '<div class="promo-empty-content">'+
+        '<span class="promo-mark" aria-hidden="true"><i class="fas fa-bullhorn"></i></span>'+
+        (active.title?'<strong class="promo-title">'+active.title+'</strong>':'')+
+        (active.text?'<p class="promo-text">'+active.text+'</p>':'')+
       '</div>'+
     '</div>';
   }
 
-  var cardW=pvid?'720px':'560px';
   var dv=document.createElement('div');
   dv.id='promo-popup';
-  dv.style.cssText='position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px';
+  dv.className='promo-root';
+  dv.setAttribute('role','dialog');
+  dv.setAttribute('aria-modal','true');
+  if(active.title) dv.setAttribute('aria-label',active.title);
   dv.innerHTML=
-    '<div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 35%,rgba(5,60,44,0.6),rgba(1,12,8,0.88));backdrop-filter:blur(10px);animation:promoFade .4s ease both;z-index:10001" onclick="closePromoPopup()"></div>'+
-    '<div class="promo-card" style="position:relative;z-index:10002;max-width:'+cardW+';width:100%;max-height:calc(100vh - 40px);overflow:auto;border-radius:26px;box-shadow:0 40px 90px rgba(0,0,0,0.55);background:#000">'+
+    '<div class="promo-backdrop" onclick="closePromoPopup()"></div>'+
+    '<div class="promo-card'+(pvid?' promo-card--video':(pimg?' promo-card--image':''))+'">'+
       cardBody+
     '</div>';
   document.body.appendChild(dv);
+  document.body.classList.add('promo-open');
   resolveIdbMedia(dv);
   var ytWrap=document.getElementById('promo-youtube');
   if(ytWrap&&pvid&&ytEmbedId(pvid))autoPlayYoutube(ytWrap,ytEmbedId(pvid),pvid,ytThumbCard(pvid));
   var fbWrap=document.getElementById('promo-facebook');
   if(fbWrap&&pvid&&fbVideoUrl(pvid))autoPlayFacebook(fbWrap,pvid);
+
+  var closeBtn=dv.querySelector('.promo-close');
+  if(closeBtn){
+    setTimeout(function(){
+      if(!document.getElementById('promo-popup')) return;
+      try { closeBtn.focus({preventScroll:true}); } catch(e) { try { closeBtn.focus(); } catch(e2) {} }
+    },60);
+  }
 }
 
 function closePromoPopup(){
   var dv=document.getElementById('promo-popup');
   if(dv)dv.remove();
+  document.body.classList.remove('promo-open');
   // Fim do popup: a vitrine ja carregou em segundo plano; garante o start (fallback).
   startDeferredProductsLoad();
 }

@@ -166,29 +166,57 @@ body.bombastico-open { overflow: hidden; }
 .bombastico-teaser {
   position: relative;
   z-index: 2;
-  margin: 18px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin: 20px 0 0;
   text-align: center;
-  color: #d1fae5;
-  font-weight: 700;
-  font-size: 14px;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, .65);
   animation: bmbTeaserIn .45s ease .4s both;
 }
 
-.bombastico-teaser span {
-  display: block;
-  margin-bottom: 3px;
-  font-size: clamp(24px, 4.6vw, 32px);
+.bombastico-teaser > span:first-child {
+  color: #a7f3d0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .65);
+}
+
+.bombastico-teaser strong {
+  margin-top: 4px;
+  font-size: clamp(20px, 3.6vw, 28px);
   font-weight: 900;
+  line-height: 1.15;
   letter-spacing: -.02em;
-  text-transform: none;
   background: linear-gradient(92deg, #fde482 0%, #fbd341 42%, #a7f3d0 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 6px 18px rgba(251, 211, 65, .35));
+}
+
+.bombastico-fuse-bar {
+  display: block;
+  width: min(220px, 60vw);
+  height: 4px;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .14);
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35);
+}
+
+.bombastico-fuse-bar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #fbbf24, #fde482, #5eead4);
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: bmbFuseBar 1.2s linear both;
 }
 
 .bombastico-overlay.is-exploding .bombastico-bomb-wrap {
@@ -416,15 +444,22 @@ body.bombastico-open { overflow: hidden; }
 }
 
 .bombastico-deal {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.bombastico-cards {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr;
   gap: 14px;
   align-items: stretch;
 }
 
-.bombastico-deal--multi {
+.bombastico-deal--multi .bombastico-cards {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(10px, 2vw, 20px);
+  gap: clamp(10px, 2vw, 18px);
 }
 
 .bombastico-offer-col {
@@ -435,6 +470,10 @@ body.bombastico-open { overflow: hidden; }
 
 .bombastico-offer-col:nth-child(2) {
   animation-delay: .12s;
+}
+
+.bombastico-dots {
+  display: none;
 }
 
 .bombastico-offer {
@@ -497,7 +536,28 @@ body.bombastico-open { overflow: hidden; }
   aspect-ratio: 1 / 1;
   overflow: hidden;
   border-radius: 20px;
-  background: transparent;
+  background: linear-gradient(150deg, #fff 0%, #f7fefb 55%, #e6f9ef 100%);
+}
+
+.bombastico-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, .5), transparent 18%, transparent 82%, rgba(2, 20, 14, .08));
+}
+
+.bombastico-media-bg {
+  position: absolute;
+  inset: -12%;
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(34px) saturate(1.1);
+  opacity: .3;
+  transform: scale(1.15);
+  pointer-events: none;
 }
 
 .bombastico-deal--multi .bombastico-media {
@@ -596,17 +656,15 @@ body.bombastico-open { overflow: hidden; }
 
 .bombastico-product-img {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: block;
   width: 100%;
   height: 100%;
-  padding: 2%;
+  padding: 4%;
   object-fit: contain;
   object-position: center;
   transition: transform .35s ease;
-  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, .35));
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 0 52%, rgba(0, 0, 0, .92) 64%, transparent 84%);
-  mask-image: radial-gradient(circle at 50% 50%, #000 0 52%, rgba(0, 0, 0, .92) 64%, transparent 84%);
+  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, .3));
 }
 
 .bombastico-offer:hover .bombastico-product-img {
@@ -638,10 +696,25 @@ body.bombastico-open { overflow: hidden; }
   text-shadow: 0 2px 14px rgba(0, 0, 0, .8);
 }
 
+.bombastico-price-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 7px;
+}
+
+.bombastico-price-label {
+  color: rgba(209, 250, 229, .72);
+  font-size: .62rem;
+  font-weight: 800;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+
 .bombastico-price {
   display: inline-flex;
   align-items: baseline;
-  margin-top: 8px;
   color: #fde482;
   font-size: clamp(1.7rem, 4.4vw, 2.6rem);
   font-weight: 900;
@@ -665,29 +738,6 @@ body.bombastico-open { overflow: hidden; }
   font-weight: 800;
   letter-spacing: .02em;
   text-shadow: 0 2px 8px rgba(0, 0, 0, .5);
-}
-
-.bombastico-offer-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 10px;
-  padding: 6px 12px;
-  border: 1px solid rgba(253, 228, 130, .28);
-  border-radius: 999px;
-  background: rgba(253, 228, 130, .12);
-  color: #fde482;
-  font-size: .72rem;
-  font-weight: 800;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  transition: background .2s, color .2s, border-color .2s;
-}
-
-.bombastico-offer:hover .bombastico-offer-cta {
-  background: #fbd341;
-  border-color: #fbd341;
-  color: #014d2c;
 }
 
 /* ---------- Botão fechar (um só para as duas ofertas) ---------- */
@@ -847,6 +897,11 @@ body.bombastico-open { overflow: hidden; }
   to { opacity: 1; transform: none; }
 }
 
+@keyframes bmbFuseBar {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
 @keyframes bmbTeaserOut {
   to { opacity: 0; transform: translateY(8px); }
 }
@@ -966,28 +1021,64 @@ body.bombastico-open { overflow: hidden; }
   .bombastico-overlay { padding: 10px; }
   .bombastico-modal { width: 100%; max-width: 380px; }
   .bombastico-modal--multi { width: 100%; max-width: 560px; }
-  .bombastico-deal--multi { gap: 8px; }
-  .bombastico-offer { padding: 7px; border-radius: 20px; }
-  .bombastico-media { border-radius: 15px; }
-  .bombastico-content { padding-top: 9px; }
-  .bombastico-product-name { font-size: .82rem; }
+  .bombastico-offer { padding: 5px; border-radius: 20px; }
+  .bombastico-media { aspect-ratio: 1 / 1; border-radius: 15px; }
+  .bombastico-deal--multi .bombastico-media { width: 100%; max-width: none; }
+  .bombastico-content { padding-top: 7px; }
+  .bombastico-product-name { font-size: .86rem; }
   .bombastico-price { font-size: clamp(1.7rem, 8vw, 2.3rem); }
-  .bombastico-deal--multi .bombastico-price { font-size: clamp(1.15rem, 5.2vw, 1.7rem); }
-  .bombastico-offer-cta { margin-top: 7px; padding: 4px 8px; font-size: .6rem; }
+  .bombastico-deal--multi .bombastico-price { font-size: clamp(1.5rem, 7vw, 2rem); }
+
+  /* Duas ofertas no celular: um card por vez, com swipe e bolinhas. */
+  .bombastico-deal--multi .bombastico-cards {
+    display: flex;
+    gap: 10px;
+    margin-inline: -4px;
+    padding: 0 4px 4px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .bombastico-deal--multi .bombastico-cards::-webkit-scrollbar { display: none; }
+  .bombastico-deal--multi .bombastico-offer-col {
+    flex: 0 0 100%;
+    scroll-snap-align: center;
+  }
+  .bombastico-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 10px;
+  }
+  .bombastico-dot {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .35);
+    cursor: pointer;
+    transition: width .2s, background .2s;
+  }
+  .bombastico-dot.is-active { width: 22px; background: #fbd341; }
+  .bombastico-dot:focus-visible { outline: 2px solid #fde482; outline-offset: 3px; }
+
   .bombastico-close { top: -8px; right: -6px; width: 38px; height: 38px; }
   .bombastico-bombs { gap: 26px; }
   .bombastico-stage[data-count="2"] .bombastico-bombs { gap: 22px; }
   .bombastico-bomb-wrap,
   .bombastico-stage[data-count="2"] .bombastico-bomb-wrap { width: 108px; height: 122px; }
-  .bombastico-teaser { font-size: 11px; }
-  .bombastico-teaser span { font-size: 19px; }
+  .bombastico-teaser > span:first-child { font-size: 10px; }
+  .bombastico-teaser strong { font-size: 19px; }
 }
 
 @media (max-height: 640px) and (min-width: 641px) {
   .bombastico-modal { width: min(78vh, 380px); }
   .bombastico-modal--multi { width: min(92vw, 720px); }
   .bombastico-bomb-wrap { width: 110px; height: 124px; }
-  .bombastico-teaser span { font-size: 22px; }
+  .bombastico-teaser strong { font-size: 22px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1018,6 +1109,7 @@ body.bombastico-open { overflow: hidden; }
   .bombastico-blast-smoke,
   .bombastico-particle,
   .bombastico-spark-line,
+  .bombastico-fuse-bar i,
   .bombastico-modal,
   .bombastico-backdrop,
   .bombastico-overlay.is-exploding .bombastico-backdrop,

@@ -937,12 +937,16 @@
       '</div>';
     }).join('');
 
+    // A barra abaixo do texto acompanha o tempo do estopim (FUSE_PHASE_MS),
+    // dando ao visitante uma pista visual de que algo vai acontecer.
     return '<div class="bombastico-stage" data-count="' + count + '">' +
       '<div class="bombastico-glow" aria-hidden="true"></div>' +
       '<div class="bombastico-bombs">' + bombs + '</div>' +
-      '<p class="bombastico-teaser"><span>Prepare-se...</span>' +
-        (count > 1 ? 'duas super ofertas estão prestes a explodir' : 'uma super oferta está prestes a explodir') +
-      '</p>' +
+      '<div class="bombastico-teaser">' +
+        '<span>Prepare-se...</span>' +
+        '<strong>' + (count > 1 ? 'Duas super ofertas estão chegando' : 'Uma super oferta está chegando') + '</strong>' +
+        '<span class="bombastico-fuse-bar" aria-hidden="true"><i></i></span>' +
+      '</div>' +
     '</div>';
   }
 
@@ -1114,16 +1118,26 @@
       }
     }
 
-    // Com oferta em 0,00 o preço já está na imagem: não repete o valor abaixo dela.
+    // Mesma foto, desfocada, preenchendo o fundo do painel: a imagem do
+    // produto fica inteira (contain) e mesmo assim o card nao fica vazio.
+    var mediaBg = imageSrc && !isIdbImage
+      ? '<span class="bombastico-media-bg" style="background-image:url(' + escapeHTML(imageSrc) + ')" aria-hidden="true"></span>'
+      : '';
+
+    // Com oferta em 0,00 o valor já está na imagem: não repete nada abaixo dela.
     var price = offer > 0
-      ? '<span class="bombastico-price" id="bombastico-price-' + index + '">' +
-          formatBRL(offer).replace(/^R\$\s*/, '<span class="bombastico-price-currency">R$</span> ') +
+      ? '<span class="bombastico-price-block">' +
+          '<span class="bombastico-price-label">por</span>' +
+          '<span class="bombastico-price" id="bombastico-price-' + index + '">' +
+            formatBRL(offer).replace(/^R\$\s*/, '<span class="bombastico-price-currency">R$</span> ') +
+          '</span>' +
         '</span>'
       : '';
 
     return '<button type="button" class="bombastico-offer" data-bombastico-offer="' + escapeHTML(entry.product_id) + '"' +
         ' title="Ver oferta" aria-label="Ver oferta de ' + escapeHTML(product.name) + '">' +
       '<span class="bombastico-media' + (imageSrc && !isIdbImage ? ' has-image' : '') + '">' +
+        mediaBg +
         '<span class="bombastico-burst" aria-hidden="true"></span>' +
         '<span class="bombastico-product-frame">' +
           '<span class="bombastico-media-fallback" aria-hidden="true"><i class="fas fa-box-open"></i></span>' +
@@ -1133,7 +1147,6 @@
       '<span class="bombastico-content">' +
         '<span class="bombastico-product-name" id="bombastico-title-' + index + '">' + escapeHTML(product.name) + '</span>' +
         price +
-        '<span class="bombastico-offer-cta">Ver oferta <i class="fas fa-arrow-right" aria-hidden="true"></i></span>' +
       '</span>' +
     '</button>';
   }
@@ -1143,13 +1156,25 @@
     var cols = entries.map(function (entry, index) {
       return '<div class="bombastico-offer-col">' + offerMarkup(entry, index + 1) + '</div>';
     }).join('');
+    var dots = multi
+      ? '<div class="bombastico-dots" aria-label="Escolher oferta">' +
+          entries.map(function (entry, index) {
+            return '<button type="button" class="bombastico-dot' + (index === 0 ? ' is-active' : '') +
+              '" data-bombastico-dot="' + index + '" aria-label="Oferta ' + (index + 1) + '"' +
+              (index === 0 ? ' aria-current="true"' : '') + '></button>';
+          }).join('') +
+        '</div>'
+      : '';
 
     return '<button type="button" class="bombastico-close" data-bombastico-close aria-label="Fechar ofertas" title="Fechar">' +
         '<svg class="bombastico-close-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
           '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path>' +
         '</svg>' +
       '</button>' +
-      '<div class="bombastico-deal' + (multi ? ' bombastico-deal--multi' : '') + '">' + cols + '</div>';
+      '<div class="bombastico-deal' + (multi ? ' bombastico-deal--multi' : '') + '">' +
+        '<div class="bombastico-cards">' + cols + '</div>' +
+        dots +
+      '</div>';
   }
 
   function offerPhase(overlay, entries) {
@@ -1174,6 +1199,46 @@
 
     overlay.appendChild(modal);
     try { if (typeof resolveIdbMedia === 'function') resolveIdbMedia(modal); } catch (e) {}
+
+    // Com duas ofertas, o modal vira um carrossel no celular (scroll lateral
+    // com encaixe) e um grid lado a lado no desktop. As bolinhas e o contador
+    // mostram qual oferta está em foco.
+    if (multi) {
+      var cards = modal.querySelector('.bombastico-cards');
+      var cardCols = modal.querySelectorAll('.bombastico-offer-col');
+      var dots = modal.querySelectorAll('[data-bombastico-dot]');
+
+      function syncOffer(index) {
+        for (var d = 0; d < dots.length; d++) {
+          dots[d].classList.toggle('is-active', d === index);
+          if (d === index) dots[d].setAttribute('aria-current', 'true');
+          else dots[d].removeAttribute('aria-current');
+        }
+      }
+
+      if (cards && cardCols.length) {
+        cards.addEventListener('scroll', function () {
+          var cardsLeft = cards.getBoundingClientRect().left;
+          var best = 0;
+          var bestDistance = Infinity;
+          for (var i = 0; i < cardCols.length; i++) {
+            var distance = Math.abs(cardCols[i].getBoundingClientRect().left - cardsLeft);
+            if (distance < bestDistance) { bestDistance = distance; best = i; }
+          }
+          syncOffer(best);
+        }, { passive: true });
+
+        for (var i = 0; i < dots.length; i++) {
+          (function (dot, index) {
+            dot.addEventListener('click', function (event) {
+              event.preventDefault();
+              try { cards.scrollTo({ left: cardCols[index].offsetLeft, behavior: 'smooth' }); }
+              catch (e) { cards.scrollLeft = cardCols[index].offsetLeft; }
+            });
+          })(dots[i], i);
+        }
+      }
+    }
 
     modal.addEventListener('click', function (event) {
       var target = event.target;
