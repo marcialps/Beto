@@ -1,7 +1,10 @@
 /* Agrovel — service worker com caminhos relativos ao escopo.
    Funciona tanto em https://agrovel.agr.br/ quanto em
    https://marcialps.github.io/Beto/. */
-const CACHE_NAME = 'agrovel-v28';
+const CACHE_NAME = 'agrovel-v30';
+// Cache separado para as imagens do catalogo. Ele NAO e apagado quando a
+// versao do app muda: assim o visitante recorrente nao baixa tudo de novo.
+const IMAGE_CACHE_NAME = 'agrovel-images-v1';
 const SCOPE = self.registration.scope;
 const STATIC_PATHS = [
   'index.html',
@@ -23,8 +26,29 @@ async function openCache() {
   return caches.open(CACHE_NAME);
 }
 
+async function openImageCache() {
+  return caches.open(IMAGE_CACHE_NAME);
+}
+
 function isStorageRequest(url) {
   return STORAGE_HOSTS.indexOf(url.hostname) !== -1;
+}
+
+// Diferencia download de imagem de listagem/metadados do Storage.
+// Metadados (getDownloadURL, listas, upload) NAO entram no cache de imagens.
+function isStorageImageRequest(url, request) {
+  if (!isStorageRequest(url)) return false;
+  if (request.destination === 'image') return true;
+  return url.searchParams.get('alt') === 'media';
+}
+
+// Aceita tambem respostas "opaque": <img> sem crossorigin faz uma requisicao
+// no-cors, cuja resposta nao expoe status. Sem isso o service worker nunca
+// conseguiria guardar as fotos do Firebase Storage.
+function canCacheImage(response) {
+  if (!response) return false;
+  if (response.type === 'opaque') return true;
+  return response.ok && (response.type === 'basic' || response.type === 'cors');
 }
 
 function supportsMediaCache(url) {
@@ -46,6 +70,7 @@ function cacheAddTimed(cache, url, ms) {
 }
 
 // Serve do cache IMEDIATAMENTE e atualiza o cache em segundo plano.
+// Usado apenas para o shell/CDNs, nunca para as fotos do catalogo.
 async function staleWhileRevalidate(request, fallbackUrl) {
   const cache = await openCache();
   let cached = await cache.match(request);
@@ -68,6 +93,42 @@ async function staleWhileRevalidate(request, fallbackUrl) {
   }
   return networkFetch;
 }
+
+// Imagens do catalogo: cache-first de verdade.
+// Se a imagem esta no cache, devolve na hora e NAO chama a rede. Isso evita
+// que cada visualizacao do produto conte como um novo download no Storage.
+async function cacheFirstImage(request) {
+  const cache = await openImageCache();
+  let cached = await cache.match(request);
+  if (cached) return cached;
+
+  // Reaproveita imagens que ainda estao no cache antigo (antes da separacao).
+  cached = await caches.match(request);
+  if (cached) {
+    try { await cache.put(request, cached.clone()); } catch (e) {}
+    return cached;
+  }
+
+  try {
+    const response = await fetch(request);
+    if (canCacheImage(response)) {
+      try { await cache.put(request, response.clone()); } catch (e) {}
+    }
+    return response;
+  } catch (e) {
+    return OFFLINE_IMAGE_RESPONSE;
+  }
+}
+
+// Placeholder 1x1 transparente para quando a rede falha e a imagem nao esta
+// no cache. Evita devolver HTML no lugar de uma imagem.
+const OFFLINE_IMAGE_RESPONSE = new Response(
+  Uint8Array.from(
+    atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='),
+    function (c) { return c.charCodeAt(0); }
+  ),
+  { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' } }
+);
 
 // Fallback minimo quando nao ha cache e a rede falhou.
 const OFFLINE_RESPONSE = new Response(
@@ -98,6 +159,43 @@ async function networkFirstNavigation(request) {
   }
 }
 
+// Copia as imagens que estavam no cache antigo (que misturava app + fotos)
+// para o cache definitivo de imagens. Sem isso, a primeira atualizacao
+// apagaria as fotos e todos os visitantes recorrentes baixariam tudo de novo.
+async function migrateLegacyImageCaches() {
+  const keys = await caches.keys();
+  const oldKeys = keys.filter(function (key) {
+    return key !== CACHE_NAME && key !== IMAGE_CACHE_NAME;
+  });
+  if (!oldKeys.length) return;
+
+  const imageCache = await openImageCache();
+
+  for (let k = 0; k < oldKeys.length; k++) {
+    let oldCache;
+    try { oldCache = await caches.open(oldKeys[k]); } catch (e) { continue; }
+
+    let requests;
+    try { requests = await oldCache.keys(); } catch (e) { continue; }
+
+    const storageRequests = requests.filter(function (req) {
+      try { return isStorageImageRequest(new URL(req.url), req); } catch (e) { return false; }
+    });
+
+    // Em blocos para nao prender a ativacao em uma unica fila enorme.
+    for (let i = 0; i < storageRequests.length; i += 20) {
+      const chunk = storageRequests.slice(i, i + 20);
+      await Promise.allSettled(chunk.map(async function (req) {
+        try {
+          if (await imageCache.match(req)) return;
+          const response = await oldCache.match(req);
+          if (response) await imageCache.put(req, response);
+        } catch (e) {}
+      }));
+    }
+  }
+}
+
 self.addEventListener('install', function (event) {
   event.waitUntil(
     openCache().then(function (cache) {
@@ -112,15 +210,20 @@ self.addEventListener('install', function (event) {
 });
 
 self.addEventListener('activate', function (event) {
-  event.waitUntil(
-    caches.keys().then(function (keys) {
-      return Promise.all(
-        keys.filter(function (key) { return key !== CACHE_NAME; }).map(function (key) {
-          return caches.delete(key);
-        })
-      );
-    })
-  );
+  event.waitUntil((async function () {
+    // Primeiro preserva as fotos do cache antigo; depois limpa apenas os
+    // caches de shell. O IMAGE_CACHE_NAME nunca entra na lista de exclusao.
+    try { await migrateLegacyImageCaches(); } catch (e) {}
+
+    const keys = await caches.keys();
+    await Promise.all(
+      keys.filter(function (key) {
+        return key !== CACHE_NAME && key !== IMAGE_CACHE_NAME;
+      }).map(function (key) {
+        return caches.delete(key);
+      })
+    );
+  })());
   self.clients.claim();
 });
 
@@ -130,9 +233,9 @@ self.addEventListener('fetch', function (event) {
   if (event.request.method !== 'GET') return;
   if (isStorageRequest(url) && /(uploadType=resumable|\/upload\?)/.test(event.request.url)) return;
 
-  // Imagens do catalogo (Firebase Storage): cache-first + revalidacao.
-  if (isStorageRequest(url)) {
-    event.respondWith(staleWhileRevalidate(event.request, null));
+  // Imagens do catalogo (Firebase Storage): cache-first, sem revalidacao.
+  if (isStorageImageRequest(url, event.request)) {
+    event.respondWith(cacheFirstImage(event.request));
     return;
   }
 

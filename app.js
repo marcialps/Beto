@@ -55,11 +55,19 @@ function absoluteImageUrl(src){
   return AGROVEL_ORIGIN+'/'+s.replace(/^\.?\//,'');
 }
 // Capas antigas do blog foram gravadas como data URL no Firestore. O build
-// extrai cada uma para img/blog/{id}.jpg; para SEO/OG usamos o arquivo publico.
+// extrai cada uma para img/blog/{id}.{ext}; para SEO/OG usamos o arquivo publico.
+function newsCoverExt(cover){
+  var m=/^data:image\/([a-zA-Z0-9.+-]+);base64,/i.exec(String(cover||''));
+  var ext=m?m[1].toLowerCase():'jpeg';
+  if(ext==='jpeg'||ext==='jpg') return 'jpg';
+  if(ext==='svg+xml') return 'svg';
+  if(ext==='png'||ext==='webp'||ext==='gif'||ext==='avif') return ext;
+  return 'jpg';
+}
 function newsImageUrl(n){
   if(!n) return AGROVEL_ORIGIN+'/img/logo.webp';
   var c=String(n.cover||'');
-  if(/^data:/i.test(c)) return AGROVEL_ORIGIN+'/img/blog/'+encodeURIComponent(n.id)+'.jpg';
+  if(/^data:/i.test(c)) return AGROVEL_ORIGIN+'/img/blog/'+encodeURIComponent(n.id)+'.'+newsCoverExt(c);
   return absoluteImageUrl(c);
 }
 
@@ -2576,6 +2584,7 @@ function closeAdminSidebar(){
 // ============================================================
 function navigate(view,params){
   params=params||{};
+  closeWhatsAppReport();
   if(view==='catalog') trackEvent('page_view',{view:'catalog'});
   if(view==='blog') trackEvent('page_view',{view:'blog'});
   if(view==='about') trackEvent('page_view',{view:'about'});
@@ -2719,6 +2728,7 @@ function buildNavPath(){
 
 function applyNavState(parsed,opts){
   opts=opts||{};
+  closeWhatsAppReport();
   closeMobileMenu();
   var st=parsed&&parsed.state?parsed.state:null;
   if(st&&st.view){
@@ -6339,7 +6349,7 @@ function renderDashboard(){
   var periodLabel=rng?(rng===7?'ultimos 7 dias':'ultimos 30 dias'):'todo o periodo';
   var cards=[
     {icon:'fa-fire',color:'bg-green-100 text-green-700',val:curI,label:'Interacoes',sub:curW+' consultas · '+sEv.length+' buscas',chip:deltaChip(dI)},
-    {icon:'fab fa-whatsapp',color:'bg-emerald-100 text-emerald-700',val:curW,label:'Consultas WhatsApp',sub:'conversao: '+anPct(curW,vEv.length)+' das views',chip:deltaChip(dW)},
+    {icon:'fab fa-whatsapp',color:'bg-emerald-100 text-emerald-700',val:curW,label:'Consultas WhatsApp',sub:'conversao: '+anPct(curW,vEv.length)+' das views',chip:deltaChip(dW),report:true},
     {icon:'fa-search',color:'bg-blue-100 text-blue-700',val:sEv.length,label:'Pesquisas realizadas',sub:Object.keys(sTerms).length>0?(sTerms.length+' termos mais buscados'):'nenhuma no periodo',chip:''},
     {icon:'fa-eye',color:'bg-violet-100 text-violet-700',val:vEv.length,label:'Produtos visualizados',sub:Object.keys(vIds).length+' produtos unicos',chip:''}
   ];
@@ -6360,12 +6370,19 @@ function renderDashboard(){
     (curI===0?'<div class="mb-6 bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl px-5 py-4 text-sm"><i class="fas fa-info-circle mr-2"></i>Nenhuma interacao no periodo. Navegue pelo site publico (buscas, produtos, WhatsApp) para coletar dados de interesse.</div>':'')+
 
     '<div class="dashboard-cards grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5 mb-8">'+
-      cards.map(function(k){return '<div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">'+
-        '<div class="flex items-center justify-between mb-3"><div class="w-10 h-10 '+k.color+' rounded-xl flex items-center justify-center"><i class="fas '+k.icon+'"></i></div>'+k.chip+'</div>'+
-        '<div class="text-2xl font-bold text-gray-900 mb-0.5">'+k.val+'</div>'+
-        '<div class="text-sm font-medium text-gray-700">'+k.label+'</div>'+
-        '<div class="text-xs text-gray-400">'+k.sub+'</div>'+
-      '</div>'}).join('')+
+      cards.map(function(k){
+        var isReport=!!k.report;
+        var tag=isReport?'button':'div';
+        var attrs=isReport?' type="button" onclick="openWhatsAppReport()" title="Ver relatorio de consultas WhatsApp do periodo" aria-haspopup="dialog"':'';
+        var cls='bg-white rounded-2xl p-5 shadow-sm border border-gray-100'+(isReport?' relative w-full text-left cursor-pointer transition-all hover:border-green-300 hover:shadow-md':'');
+        return '<'+tag+attrs+' class="'+cls+'">'+
+          '<div class="flex items-center justify-between mb-3"><div class="w-10 h-10 '+k.color+' rounded-xl flex items-center justify-center"><i class="fas '+k.icon+'"></i></div>'+k.chip+'</div>'+
+          '<div class="text-2xl font-bold text-gray-900 mb-0.5">'+k.val+'</div>'+
+          '<div class="text-sm font-medium text-gray-700">'+k.label+'</div>'+
+          '<div class="text-xs text-gray-400">'+k.sub+'</div>'+
+          (isReport?'<span class="absolute right-4 text-green-600" style="bottom:1.25rem" aria-hidden="true"><i class="fas fa-arrow-right text-xs"></i></span>':'')+
+        '</'+tag+'>';
+      }).join('')+
     '</div>'+
 
     '<div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 mb-8">'+
@@ -6456,8 +6473,124 @@ function renderDashboard(){
 }
 
 function setDashboardRange(n){
+  closeWhatsAppReport();
   State.analyticsRange=parseInt(n)||0;
   renderAdminSection();
+}
+
+// ============================================================
+// ADMIN: RELATORIO DE CONSULTAS WHATSAPP (modal do dashboard)
+// ============================================================
+// Usa exatamente o mesmo filtro do card "Consultas WhatsApp": eventos do tipo
+// whatsapp dentro da janela de State.analyticsRange. Nao inclui todo o
+// historico nem os demais botoes de WhatsApp que nao passam por orderWhatsApp.
+function waReportDateParts(ts){
+  try{
+    var d=new Date(ts);
+    return {
+      date:d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'}),
+      time:d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})
+    };
+  }catch(e){
+    return {date:'&mdash;',time:''};
+  }
+}
+
+function closeWhatsAppReport(){
+  var modal=document.getElementById('wa-report-modal');
+  if(!modal)return;
+  modal.remove();
+  document.body.style.overflow='';
+  document.removeEventListener('keydown',waReportKeydown);
+}
+
+function waReportKeydown(e){
+  if(e.key==='Escape')closeWhatsAppReport();
+}
+
+function openWhatsAppReport(){
+  closeWhatsAppReport();
+  var rng=State.analyticsRange||30;
+  var periodLabel=rng?(rng===7?'ultimos 7 dias':'ultimos 30 dias'):'todo o periodo';
+  var footerNote=rng?'Mesmo periodo do card do dashboard &mdash; nao inclui todo o historico.':'Todo o historico disponivel no momento.';
+  var cut=rng?Date.now()-rng*86400000:0;
+  var ev=[];
+  try{ev=(DB.events()||[]).filter(function(e){return e.type==='whatsapp'&&e.ts>=cut});}catch(e){}
+  ev.sort(function(a,b){return (b.ts||0)-(a.ts||0)});
+
+  var prodById={};
+  try{DB.products().forEach(function(p){prodById[p.id]=p});}catch(e){}
+
+  var seen={},unique=0;
+  ev.forEach(function(e){
+    var key=e.productId||e.name||'';
+    if(key&&!seen[key]){seen[key]=1;unique++;}
+  });
+
+  var rows=ev.map(function(e){
+    var p=e.productId?prodById[e.productId]:null;
+    var name=e.name||(p&&p.name)||'Produto nao informado';
+    var brand=e.brand||(p&&p.brand)||'';
+    var category=e.category||(p&&p.category)||'';
+    var dt=waReportDateParts(e.ts);
+    return '<tr class="border-b border-gray-50 hover:bg-green-50/30 transition-colors">'+
+      '<td class="px-2 md:px-5 py-3 text-xs md:text-sm text-gray-600 whitespace-nowrap">'+
+        '<span class="hidden md:block">'+dt.date+', '+dt.time+'</span>'+
+        '<span class="block md:hidden">'+dt.date+'<span class="block text-gray-400">'+dt.time+'</span></span>'+
+      '</td>'+
+      '<td class="px-2 md:px-5 py-3 text-xs md:text-sm font-medium text-gray-800" style="overflow-wrap:anywhere">'+esc(name)+'</td>'+
+      '<td class="px-2 md:px-5 py-3 text-xs md:text-sm text-gray-600" style="overflow-wrap:anywhere">'+(brand?esc(brand):'<span class="text-gray-300">&mdash;</span>')+'</td>'+
+      '<td class="px-2 md:px-5 py-3 text-xs md:text-sm text-gray-600" style="overflow-wrap:anywhere">'+(category?esc(category):'<span class="text-gray-300">&mdash;</span>')+'</td>'+
+    '</tr>';
+  }).join('');
+
+  var html='<div id="wa-report-modal" class="fixed inset-0 flex items-center justify-center p-4" style="z-index:10000" role="dialog" aria-modal="true" aria-labelledby="wa-report-title">'+
+    '<div class="absolute inset-0 bg-black/50" onclick="closeWhatsAppReport()"></div>'+
+    '<div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col overflow-hidden" style="max-height:90vh">'+
+      '<div class="flex items-start justify-between gap-4 px-5 md:px-6 py-4 border-b border-gray-100">'+
+        '<div class="flex items-start gap-3 min-w-0">'+
+          '<div class="w-10 h-10 bg-emerald-100 text-emerald-700 rounded-xl flex items-center justify-center flex-shrink-0"><i class="fab fa-whatsapp"></i></div>'+
+          '<div class="min-w-0">'+
+            '<h2 id="wa-report-title" class="text-lg font-bold text-gray-900">Consultas WhatsApp</h2>'+
+            '<p class="text-xs text-gray-400 mt-1">Cliques que abriram o WhatsApp a partir de um produto &mdash; '+periodLabel+'</p>'+
+          '</div>'+
+        '</div>'+
+        '<button type="button" onclick="closeWhatsAppReport()" aria-label="Fechar relatorio" class="w-9 h-9 flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-700 transition-colors flex-shrink-0"><i class="fas fa-times"></i></button>'+
+      '</div>'+
+      '<div class="px-5 md:px-6 py-4 bg-green-50 border-b border-green-100 flex flex-wrap items-center gap-4 md:gap-6">'+
+        '<div><div class="text-2xl font-bold text-green-800">'+ev.length+'</div><div class="text-xs text-gray-500">'+(ev.length===1?'consulta no periodo':'consultas no periodo')+'</div></div>'+
+        '<div><div class="text-2xl font-bold text-green-800">'+unique+'</div><div class="text-xs text-gray-500">'+(unique===1?'produto diferente':'produtos diferentes')+'</div></div>'+
+        '<div class="ml-auto text-xs text-gray-500"><i class="fas fa-calendar-alt text-green-600 mr-1"></i>'+periodLabel.charAt(0).toUpperCase()+periodLabel.slice(1)+'</div>'+
+      '</div>'+
+      (ev.length===0?
+        '<div class="px-5 py-12 text-center text-gray-400 text-sm"><i class="fas fa-inbox text-3xl text-green-200 mb-3 block"></i>Nenhuma consulta WhatsApp no periodo selecionado.</div>'
+      :
+        '<div class="overflow-y-auto" style="flex:1 1 auto;min-height:0;overflow:auto">'+
+          '<table class="w-full">'+
+            '<thead class="bg-gray-50 border-b border-gray-100 sticky top-0 z-10">'+
+              '<tr>'+
+                '<th class="px-2 md:px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase" style="width:24%">Data/Hora</th>'+
+                '<th class="px-2 md:px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase" style="width:36%">Produto</th>'+
+                '<th class="px-2 md:px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase" style="width:20%">Marca</th>'+
+                '<th class="px-2 md:px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase" style="width:20%">Categoria</th>'+
+              '</tr>'+
+            '</thead>'+
+            '<tbody>'+rows+'</tbody>'+
+          '</table>'+
+        '</div>'
+      )+
+      '<div class="px-5 md:px-6 py-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400">'+
+        '<span>'+footerNote+'</span>'+
+        '<button type="button" onclick="closeWhatsAppReport()" class="font-semibold text-green-700 hover:text-green-800">Fechar</button>'+
+      '</div>'+
+    '</div>'+
+  '</div>';
+
+  document.body.insertAdjacentHTML('beforeend',html);
+  document.body.style.overflow='hidden';
+  document.addEventListener('keydown',waReportKeydown);
+  var closeBtn=document.querySelector('#wa-report-modal button');
+  if(closeBtn)closeBtn.focus();
 }
 
 // Reset LOGICO do ranking "mais visualizados". Grava apenas um marco na raiz
@@ -8526,7 +8659,13 @@ async function uploadProductImage(src,folder,onLate,basePath){
       // basePath permite reaproveitar o mesmo upload para pastas fora de
       // img/produtos (ex.: img/promocoes).
       var sr=firebase.storage().ref((basePath||('img/produtos/'+folder))+'/'+name);
-      Promise.resolve(sr.putString(src,'data_url'))
+      var mime='image/'+(ext==='jpg'||ext==='jpeg'?'jpeg':ext);
+      Promise.resolve(sr.putString(src,'data_url',{
+        contentType:mime,
+        // Nomes de arquivo sao unicos; o conteudo da URL nunca muda.
+        // Cache longo evita rebaixar a mesma foto em cada visita.
+        cacheControl:'public, max-age=31536000, immutable'
+      }))
         .then(function(){ return sr.getDownloadURL(); })
         .then(function(url){
           if(!done){ finish(url); return; }
