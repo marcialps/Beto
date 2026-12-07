@@ -1,7 +1,7 @@
 /* Agrovel — service worker com caminhos relativos ao escopo.
    Funciona tanto em https://agrovel.agr.br/ quanto em
    https://marcialps.github.io/Beto/. */
-const CACHE_NAME = 'agrovel-v30';
+const CACHE_NAME = 'agrovel-v31';
 // Cache separado para as imagens do catalogo. Ele NAO e apagado quando a
 // versao do app muda: assim o visitante recorrente nao baixa tudo de novo.
 const IMAGE_CACHE_NAME = 'agrovel-images-v1';

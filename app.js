@@ -2959,8 +2959,8 @@ function storeLd(){
     },
     sameAs:['https://www.instagram.com/agrovelagroveterinaria'],
     openingHoursSpecification:[
-      {'@type':'OpeningHoursSpecification',dayOfWeek:['Monday','Tuesday','Wednesday','Thursday','Friday'],opens:'07:30',closes:'18:00'},
-      {'@type':'OpeningHoursSpecification',dayOfWeek:'Saturday',opens:'08:00',closes:'12:00'}
+      {'@type':'OpeningHoursSpecification',dayOfWeek:['Monday','Tuesday','Wednesday','Thursday','Friday'],opens:'08:00',closes:'12:00'},
+      {'@type':'OpeningHoursSpecification',dayOfWeek:['Monday','Tuesday','Wednesday','Thursday','Friday'],opens:'13:30',closes:'17:54'}
     ]
   };
 }
@@ -5944,11 +5944,11 @@ function renderAbout(){
         '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">'+
           '<div class="bg-green-50 border border-green-100 rounded-xl p-4 text-center">'+
             '<div class="text-xs font-bold text-green-700 uppercase tracking-wide mb-2 flex items-center justify-center gap-2"><i class="fas fa-briefcase"></i>Segunda a sexta</div>'+
-            '<div class="text-sm text-gray-700 leading-relaxed"><span class="font-semibold">07:30</span> &agrave;s <span class="font-semibold">12:00</span><br><span class="font-semibold">13:30</span> &agrave;s <span class="font-semibold">18:00</span></div>'+
+            '<div class="text-sm text-gray-700 leading-relaxed"><span class="font-semibold">08:00</span> &agrave;s <span class="font-semibold">12:00</span><br><span class="font-semibold">13:30</span> &agrave;s <span class="font-semibold">17:54</span></div>'+
           '</div>'+
           '<div class="bg-green-50 border border-green-100 rounded-xl p-4 text-center">'+
             '<div class="text-xs font-bold text-green-700 uppercase tracking-wide mb-2 flex items-center justify-center gap-2"><i class="fas fa-calendar-day"></i>S&aacute;bados</div>'+
-            '<div class="text-sm text-gray-700 leading-relaxed"><span class="font-semibold">08:00</span> &agrave;s <span class="font-semibold">12:00</span></div>'+
+            '<div class="text-sm text-gray-700 leading-relaxed"><span class="font-semibold">Fechado</span></div>'+
           '</div>'+
         '</div>'+
         '<div class="bg-amber-50 border-2 border-amber-400 rounded-xl p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">'+
@@ -5959,7 +5959,10 @@ function renderAbout(){
               '<div class="text-sm text-gray-600">Atendimento de emerg&ecirc;ncia &bull; fora do hor&aacute;rio regular</div>'+
             '</div>'+
           '</div>'+
-          '<a href="https://wa.me/5555991551851?text='+encodeURIComponent('Olá! Preciso do serviço de Plantão da Agrovel.')+'" target="_blank" rel="noopener" class="bg-green-600 hover:bg-green-500 text-white font-bold px-5 py-3 rounded-xl transition-colors inline-flex items-center justify-center gap-2 text-center"><i class="fab fa-whatsapp"></i>Plant&atilde;o &bull; 55 99155-1851</a>'+
+          '<div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">'+
+            '<a href="https://wa.me/5555991551851?text='+encodeURIComponent('Olá! Preciso do serviço de Plantão da Agrovel.')+'" target="_blank" rel="noopener" class="bg-green-600 hover:bg-green-500 text-white font-bold px-5 py-3 rounded-xl transition-colors inline-flex items-center justify-center gap-2 text-center whitespace-nowrap"><i class="fab fa-whatsapp"></i>Plant&atilde;o &bull; 55 99155-1851</a>'+
+            '<a href="https://wa.me/5555991021842?text='+encodeURIComponent('Olá! Preciso do serviço de Plantão da Agrovel.')+'" target="_blank" rel="noopener" class="bg-green-600 hover:bg-green-500 text-white font-bold px-5 py-3 rounded-xl transition-colors inline-flex items-center justify-center gap-2 text-center whitespace-nowrap"><i class="fab fa-whatsapp"></i>Plant&atilde;o &bull; 55 99102-1842</a>'+
+          '</div>'+
         '</div>'+
       '</div>'+
     '</section>'+
