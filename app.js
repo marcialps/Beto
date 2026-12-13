@@ -3497,7 +3497,7 @@ function carouselSlideForItem(item,i,total){
   var title=isCampaign?(c.title||'Campanha Agrovel'):p.name;
   var desc=isCampaign
     ?(c.text||'Confira as novidades e as condi\u00e7\u00f5es especiais da Agrovel para o campo e o seu pet.')
-    :(p.description||'Produto de alta qualidade para o campo e seus animais.');
+    :(esc(productDescExcerpt(p.description,220))||'Produto de alta qualidade para o campo e seus animais.');
   var badges='';
   if(isCampaign){
     badges='<span class="feat-pill feat-pill--amber"><i class="fas fa-bullhorn"></i> Campanha '+(i+1)+'/'+total+'</span>'+
@@ -4880,6 +4880,113 @@ function orderWhatsApp(pid){
 function productUrl(id){
   return sharePageUrl(productPath(id));
 }
+
+// ============================================================
+// DESCRICAO DE PRODUTO
+// O painel salva a descricao em texto puro. Aqui ela vira HTML
+// legivel: linha em branco cria paragrafo, linhas com "-", "*",
+// bullets ou "✔" viram lista, "**texto**" vira negrito e rotulos
+// como "FACE BRANCA:" ganham destaque.
+// ============================================================
+function productDescPlain(raw){
+  return String(raw==null?'':raw)
+    .replace(/\r\n?/g,'\n')
+    .replace(/\u00a0|\u2800/g,' ')
+    .replace(/<br\s*\/?>/gi,'\n')
+    .replace(/<\/(?:p|div|ul|ol|h[1-6]|blockquote)\s*>/gi,'\n\n')
+    .replace(/<\/li\s*>/gi,'\n')
+    .replace(/<li[^>]*>/gi,'- ')
+    .replace(/<\/?(?:p|div|ul|ol|h[1-6]|blockquote|strong|b|em|i|span|a|table|thead|tbody|tr|td|th)\b[^>]*>/gi,'')
+    .replace(/&nbsp;/gi,' ')
+    .replace(/&amp;/gi,'&')
+    .replace(/&lt;/gi,'<')
+    .replace(/&gt;/gi,'>')
+    .replace(/&quot;/gi,'"')
+    .replace(/&#0?39;/gi,"'");
+}
+function productDescBullet(line){
+  var s=String(line||'').replace(/^\s+/,'');
+  var m=s.match(/^-(?!-)\s*(.+)$/);
+  if(m) return m[1].trim();
+  m=s.match(/^[•·▪●◦‣–—]\s*(.+)$/);
+  if(m) return m[1].trim();
+  m=s.match(/^\*\s+(.+)$/);
+  if(m) return m[1].trim();
+  m=s.match(/^(?:👉|🔹|🔷|🔸|🟢|➜|➥|➡\uFE0F?|→|✔\uFE0F?|✅|✓|☑\uFE0F?)\s*(.+)$/);
+  if(m) return m[1].trim();
+  m=s.match(/^\d{1,2}[.)]\s+(.+)$/);
+  return m?m[1].trim():null;
+}
+function productDescInline(line){
+  var out=esc(line)
+    .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g,'<em>$1</em>');
+  // Rotulo curto no inicio da linha: "FACE BRANCA: ..." / "Diferenciais: ..."
+  out=out.replace(/^([A-ZÀ-ÖØ-Þ][^:<>\n]{0,44}?):\s+/, '<strong class="product-desc-label">$1:</strong> ');
+  return out;
+}
+function productDescIsHeading(line){
+  var raw=String(line||'').trim();
+  if(/^#{1,4}\s+/.test(raw)) return true;
+  var t=raw.replace(/\*\*/g,'').trim();
+  if(!t||t.length>64) return false;
+  return /:$/.test(t) && !/[.!?]/.test(t.slice(0,-1));
+}
+function productDescIsNote(line){
+  var t=String(line||'').trim();
+  if(/^(?:⚠\uFE0F?|🚨|❗|‼\uFE0F?)\s*\S/.test(t)) return true;
+  return /^(?:aten[cç][aã]o|importante|observa[cç][aã]o|obs\.?)\s*:/i.test(t);
+}
+function productDescriptionHtml(raw){
+  var text=productDescPlain(raw).replace(/[ \t]+$/gm,'').replace(/\n{3,}/g,'\n\n').trim();
+  if(!text) return '';
+  var html='';
+  text.split(/\n{2,}/).forEach(function(block){
+    var lines=block.split('\n').map(function(l){return l.trim()}).filter(Boolean);
+    if(!lines.length) return;
+    var para=[];
+    function flush(){
+      if(!para.length) return;
+      var cls=productDescIsNote(para[0])?' class="product-desc-note"':'';
+      html+='<p'+cls+'>'+para.map(productDescInline).join('<br>')+'</p>';
+      para=[];
+    }
+    var i=0;
+    while(i<lines.length){
+      if(productDescBullet(lines[i])!==null){
+        flush();
+        var items=[];
+        while(i<lines.length){
+          var item=productDescBullet(lines[i]);
+          if(item===null) break;
+          items.push('<li>'+productDescInline(item)+'</li>');
+          i++;
+        }
+        html+='<ul class="product-desc-list">'+items.join('')+'</ul>';
+        continue;
+      }
+      if(productDescIsHeading(lines[i])){
+        flush();
+        html+='<h3 class="product-desc-heading">'+productDescInline(lines[i].replace(/^#{1,4}\s+/,''))+'</h3>';
+        i++;
+        continue;
+      }
+      para.push(lines[i]);
+      i++;
+    }
+    flush();
+  });
+  return html;
+}
+// Resumo corrido para o carrossel de destaques e metadados.
+function productDescExcerpt(raw,max){
+  var text=productDescPlain(raw)
+    .replace(/\*\*/g,'')
+    .replace(/(?:^|\s)[-*•·▪●◦‣–—👉🔹🔷🔸🟢📌✨⚙⚠️💡🔬🧪➜➥➡→✔✅✓☑️]\s*/g,' ')
+    .replace(/\s+/g,' ')
+    .trim();
+  return text?truncateText(text,max):'';
+}
 // Produtos vindos do indice leve (grade/busca) nao tem descricao/fotos extras.
 // Ao abrir o detalhe, o documento completo e baixado uma unica vez e guardado
 // em memoria; enquanto isso, mostra o carregador no lugar da pagina.
@@ -4921,6 +5028,7 @@ function renderProductDetail(id){
   const discount=p.originalPrice?Math.round((1-p.price/p.originalPrice)*100):0;
   const related=DB.products().filter(function(x){return x.active&&x.category===p.category&&x.id!==p.id}).slice(0,4);
   const mf=focalOf(p,0);
+  const descHtml=productDescriptionHtml(p.description);
   // Produto vindo do indice leve e cujo documento completo nao pode ser lido
   // (ex.: conexao caiu) nao tem "images": usa as miniaturas e, sem nenhuma,
   // mostra um marcador em vez de quebrar a pagina.
@@ -4957,7 +5065,10 @@ function renderProductDetail(id){
         '<div class="rounded-2xl border border-green-200 bg-green-50 p-4 mb-6">'+
           '<p class="text-sm font-semibold text-green-700 mb-2"><i class="fab fa-whatsapp mr-2"></i>Valores e disponibilidade sob consulta</p>'+
         '</div>'+
-        '<p class="text-gray-600 leading-relaxed mb-4">'+p.description+'</p>'+
+        (descHtml?'<div class="rounded-2xl border border-green-100 bg-white p-5 md:p-6 mb-6">'+
+          '<h2 class="text-base font-bold text-gray-900 mb-3"><i class="fas fa-info-circle text-green-600 mr-2"></i>Sobre o produto</h2>'+
+          '<div class="product-desc">'+descHtml+'</div>'+
+        '</div>':'')+
         (p.species?'<div class="flex items-center gap-2 mb-4"><i class="fas fa-paw text-green-500"></i><span class="text-sm font-medium text-gray-700">Especie: <strong>'+p.species+'</strong></span></div>':'')+
         '<div class="flex items-center gap-2 mb-6"><span class="text-sm text-gray-400">SKU: '+p.sku+'</span></div>'+
         '<div class="flex flex-wrap gap-3 mb-6">'+
@@ -4970,7 +5081,7 @@ function renderProductDetail(id){
         '</div>'+
         (p.techInfo?'<div class="bg-gray-50 border border-gray-200 rounded-xl p-4">'+
           '<h4 class="font-semibold text-gray-700 text-sm mb-2"><i class="fas fa-clipboard-list text-green-500 mr-2"></i>Ficha Tecnica</h4>'+
-          '<p class="text-sm text-gray-600 leading-relaxed">'+p.techInfo+'</p>'+
+          '<div class="product-desc">'+productDescriptionHtml(p.techInfo)+'</div>'+
         '</div>':'')+
       '</div>'+
     '</div>'+
@@ -8944,7 +9055,12 @@ function renderProductForm(id){
           '<div class="col-span-2">'+
             '<div class="flex items-center justify-between mb-1"><label class="text-sm text-gray-600">Descricao *</label>'+
               '<button type="button" onclick="openCopilotDescGen()" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition-colors"><i class="fas fa-robot mr-1.5"></i>Gerar com Copilot IA</button></div>'+
-            '<textarea name="description" id="desc-textarea" rows="4" required class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:border-green-500 focus:ring-2 focus:ring-green-100 outline-none resize-none" placeholder="Descreva o produto em detalhes...">'+v('description')+'</textarea>'+
+            '<textarea name="description" id="desc-textarea" rows="6" required oninput="refreshDescPreview()" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:border-green-500 focus:ring-2 focus:ring-green-100 outline-none resize-y" placeholder="Descreva o produto em detalhes...">'+v('description')+'</textarea>'+
+            '<div class="flex items-center justify-between gap-3 mt-2">'+
+              '<p class="text-xs text-gray-400 leading-snug">Separe parágrafos com uma linha em branco. Use <strong>-</strong> ou <strong>✔</strong> para listas e <strong>**texto**</strong> para negrito.</p>'+
+              '<button type="button" id="desc-preview-btn" onclick="toggleDescPreview()" class="shrink-0 text-xs text-green-700 hover:text-green-800 font-semibold"><i class="fas fa-eye mr-1"></i>Pré-visualizar</button>'+
+            '</div>'+
+            '<div id="desc-preview" class="hidden mt-3 rounded-xl border border-green-100 bg-gray-50 p-4"></div>'+
           '</div>'+
           '<div class="col-span-2"><label class="text-sm text-gray-600 mb-1 block">Informacoes Tecnicas</label>'+
             '<textarea name="techInfo" rows="2" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:border-green-500 focus:ring-2 focus:ring-green-100 outline-none resize-none" placeholder="Ex: Proteina 26% | Omega 3: 0.3%">'+(p?p.techInfo||'':'')+'</textarea></div>'+
@@ -8963,6 +9079,23 @@ function renderProductForm(id){
   '</div>';
 }
 
+function toggleDescPreview(){
+  var ta=document.getElementById('desc-textarea');
+  var box=document.getElementById('desc-preview');
+  var btn=document.getElementById('desc-preview-btn');
+  if(!ta||!box) return;
+  var opening=box.classList.contains('hidden');
+  box.classList.toggle('hidden',!opening);
+  if(btn) btn.innerHTML=opening?'<i class="fas fa-eye-slash mr-1"></i>Ocultar pré-visualização':'<i class="fas fa-eye mr-1"></i>Pré-visualizar';
+  if(opening) refreshDescPreview();
+}
+function refreshDescPreview(){
+  var ta=document.getElementById('desc-textarea');
+  var box=document.getElementById('desc-preview');
+  if(!ta||!box||box.classList.contains('hidden')) return;
+  var html=productDescriptionHtml(ta.value);
+  box.innerHTML=html?'<div class="product-desc">'+html+'</div>':'<p class="text-sm text-gray-400">A pré-visualização aparece aqui.</p>';
+}
 function saveProduct(e,id,retried){
   try{
     e.preventDefault();
