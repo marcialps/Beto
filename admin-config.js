@@ -1,5 +1,13 @@
-const DEFAULT_USERS = [
-  {id:'u1',name:'Administrador',email:'beto@agrovel.com',password:'admin123',role:'admin',avatar:'AD'},
-  //{id:'u2',name:'Vendedor',email:'vendedor@agrovet.com',password:'vend123',role:'seller',avatar:'VE'},
-  //{id:'u3',name:'Convidado',email:'convidado@agrovet.com',password:'conv123',role:'guest',avatar:'CO'}
+// ============================================================
+// ACESSO ADMINISTRATIVO - LOGIN COM GOOGLE
+// ============================================================
+// O login do painel e feito pela conta Google (Firebase Authentication).
+// Um e-mail so entra se estiver:
+//   1) cadastrado em Firestore > agrovel_data/users (com o papel desejado), ou
+//   2) nesta lista de e-mails autorizados (entra como administrador).
+//
+// Para liberar outra pessoa, acrescente o e-mail Google dela abaixo.
+// Nao e necessario senha: a identidade e confirmada pelo proprio Google.
+const GOOGLE_ALLOWED_EMAILS = [
+  'beto@agrovel.com'
 ];

@@ -234,7 +234,7 @@ const DEFAULT_NEWS = [
     tags:['pastagem','manejo','primavera'],cover:'https://picsum.photos/seed/agrovel-pastagem/1200/630',video:null,author:'Equipe Agrovel',featured:false,active:true,views:73,createdAt:'2026-07-15T10:00:00'}
 ];
 
-// DEFAULT_USERS carregado de admin-config.js
+// Configuracao de acesso (GOOGLE_ALLOWED_EMAILS) carregada de admin-config.js
 
 /*
 const DEFAULT_CUSTOMERS = [
@@ -3199,18 +3199,23 @@ function renderUserMenu(){
   const u=DB.currentUser();
   const el=document.getElementById('user-menu');
   if(u){
+    const role=u.role||'admin';
     const roleColors={admin:'bg-green-500',seller:'bg-blue-500',guest:'bg-gray-500'};
     const roleLabels={admin:'Admin',seller:'Vendedor',guest:'Convidado'};
+    const color=roleColors[role]||'bg-green-500';
+    const name=esc(u.name||u.email||'Conta');
+    const email=esc(u.email||'');
+    const avatar=esc(u.avatar||googleInitials(u.name,u.email));
     el.innerHTML='<div class="flex items-center gap-2">'+
-      ((u.role==='admin'||u.role==='seller')?'<button onclick="navigate(\'admin\')" class="text-xs bg-green-700 hover:bg-green-600 text-white px-3 py-1.5 rounded-lg transition-colors"><i class="fas fa-cog mr-1"></i>Painel</button>':'')+
+      ((role==='admin'||role==='seller')?'<button onclick="navigate(\'admin\')" class="text-xs bg-green-700 hover:bg-green-600 text-white px-3 py-1.5 rounded-lg transition-colors"><i class="fas fa-cog mr-1"></i>Painel</button>':'')+
       '<div class="flex items-center gap-2 cursor-pointer group relative">'+
-        '<div class="w-8 h-8 '+(roleColors[u.role])+' rounded-full flex items-center justify-center text-white text-xs font-bold">'+u.avatar+'</div>'+
-        '<span class="text-sm hidden md:block">'+u.name.split(' ')[0]+'</span>'+
+        '<div class="w-8 h-8 '+color+' rounded-full flex items-center justify-center text-white text-xs font-bold">'+avatar+'</div>'+
+        '<span class="text-sm hidden md:block">'+esc(String(u.name||'').split(' ')[0])+'</span>'+
         '<div class="absolute right-0 top-full mt-1 bg-white rounded-xl shadow-xl border border-green-100 p-2 min-w-48 hidden group-hover:block z-50">'+
           '<div class="px-3 py-2 border-b border-green-50 mb-1">'+
-            '<div class="text-sm font-semibold text-gray-800">'+u.name+'</div>'+
-            '<div class="text-xs text-gray-400">'+u.email+'</div>'+
-            '<span class="text-xs px-2 py-0.5 rounded-full '+(roleColors[u.role])+' text-white mt-1 inline-block">'+(roleLabels[u.role])+'</span>'+
+            '<div class="text-sm font-semibold text-gray-800">'+name+'</div>'+
+            '<div class="text-xs text-gray-400">'+email+'</div>'+
+            '<span class="text-xs px-2 py-0.5 rounded-full '+color+' text-white mt-1 inline-block">'+(roleLabels[role]||role)+'</span>'+
           '</div>'+
           '<button onclick="logout()" class="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors"><i class="fas fa-sign-out-alt mr-2"></i>Sair</button>'+
         '</div>'+
@@ -5423,89 +5428,226 @@ function renderLogin(){
         '<p class="text-gray-500 mt-2">Mais que Produtos, Soluções</p>'+
       '</div>'+
       '<div class="bg-white rounded-2xl shadow-sm border border-green-100 p-8">'+
+        '<h1 class="text-lg font-bold text-gray-800 text-center mb-1">Área Administrativa</h1>'+
+        '<p class="text-sm text-gray-500 text-center mb-6">Entre com uma conta Google autorizada pela Agrovel.</p>'+
         '<div id="login-error" class="hidden bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm mb-4"></div>'+
-        '<form id="login-form" onsubmit="doLogin(event)" class="space-y-5">'+
-          '<div><label class="text-sm font-medium text-gray-700 block mb-1.5">E-mail</label>'+
-            '<input name="email" type="email" required placeholder="seu@email.com" autocomplete="off" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:border-green-500 focus:ring-2 focus:ring-green-100 outline-none transition-all"></div>'+
-          '<div><label class="text-sm font-medium text-gray-700 block mb-1.5">Senha</label>'+
-            '<div class="relative">'+
-              '<input name="password" id="pw" type="password" required placeholder="******" autocomplete="off" '+
-                'class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:border-green-500 focus:ring-2 focus:ring-green-100 outline-none transition-all pr-12">'+
-              '<button type="button" onclick="togglePw()" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"><i class="fas fa-eye text-sm"></i></button>'+
-            '</div></div>'+
-          '<button type="submit" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-4 rounded-xl transition-all hover:shadow-lg text-base"><i class="fas fa-sign-in-alt mr-2"></i>Entrar</button>'+
-        '</form>'+
-        '<button onclick="navigate(\'catalog\')" class="w-full mt-4 text-gray-500 hover:text-green-700 text-sm py-2 transition-colors">Voltar a loja</button>'+
+        '<button type="button" onclick="doGoogleLogin()" id="google-login-btn" class="w-full flex items-center justify-center gap-3 bg-white hover:bg-gray-50 text-gray-700 font-semibold py-3.5 px-4 border border-gray-200 rounded-xl transition-all hover:shadow-md">'+
+          '<svg viewBox="0 0 48 48" class="w-5 h-5" aria-hidden="true">'+
+            '<path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>'+
+            '<path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/>'+
+            '<path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/>'+
+            '<path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/>'+
+          '</svg>'+
+          '<span>Entrar com Google</span>'+
+        '</button>'+
+        '<p class="text-xs text-gray-400 text-center mt-5 leading-relaxed">O acesso é liberado apenas para e-mails cadastrados pela equipe.<br>Problemas para entrar? Fale com o administrador.</p>'+
+        '<button onclick="navigate(\'catalog\')" class="w-full mt-2 text-gray-500 hover:text-green-700 text-sm py-2 transition-colors">Voltar a loja</button>'+
       '</div>'+
     '</div>'+
   '</div>';
 }
-function fillLogin(e,p){document.querySelector('#login-form [name=email]').value=e;document.querySelector('#login-form [name=password]').value=p}
-function togglePw(){const i=document.getElementById('pw');i.type=i.type==='password'?'text':'password'}
 function fbAuthAvailable(){return !!(window.firebase&&firebase.auth)}
 function showLoginError(msg){
   const el=document.getElementById('login-error');
   if(!el)return;
   el.classList.remove('hidden');el.textContent=msg;
 }
-function initAuth(){
-  // So carrega o modulo de auth se houver sessao persistida; visitantes
-  // comuns do catalogo nao baixam os ~132KB do firebase-auth.
+function clearLoginError(){
+  const el=document.getElementById('login-error');
+  if(el){el.classList.add('hidden');el.textContent='';}
+}
+// ============================================================
+// LOGIN COM GOOGLE (Firebase Authentication)
+// ============================================================
+function normalizeEmail(v){ return String(v==null?'':v).trim().toLowerCase(); }
+
+function googleAllowedEmails(){
   try{
-    var hasSession=Object.keys(localStorage).some(function(k){return k.indexOf('firebase:authUser')===0||k.indexOf('firebaseAuth')===0});
+    var list=(typeof GOOGLE_ALLOWED_EMAILS!=='undefined'&&Array.isArray(GOOGLE_ALLOWED_EMAILS))?GOOGLE_ALLOWED_EMAILS:[];
+    return list.map(normalizeEmail).filter(Boolean);
+  }catch(e){ return []; }
+}
+
+function googleInitials(name,email){
+  var s=String(name||'').trim();
+  if(!s) s=String(email||'').split('@')[0]||'AG';
+  var parts=s.split(/\s+/).filter(Boolean);
+  var ini=(parts[0]||'').charAt(0);
+  if(parts.length>1) ini+=(parts[parts.length-1]||'').charAt(0);
+  return (ini||'AG').toUpperCase().slice(0,2);
+}
+
+// Traduz a conta Google para o usuario do painel. A fonte de verdade e o
+// cadastro em Firestore (agrovel_data/users); a lista GOOGLE_ALLOWED_EMAILS
+// serve de atalho para a equipe entrar como administrador.
+function resolveGoogleUser(authUser){
+  var email=normalizeEmail(authUser&&authUser.email);
+  if(!email) return null;
+  var registered=(DB.users()||[]).find(function(x){ return x && normalizeEmail(x.email)===email; });
+  if(registered){
+    return {
+      id: registered.id || ('g_'+email.replace(/[^a-z0-9]/g,'_')),
+      name: registered.name || authUser.displayName || email,
+      email: email,
+      role: registered.role || 'admin',
+      avatar: registered.avatar || googleInitials(authUser.displayName,email)
+    };
+  }
+  if(googleAllowedEmails().indexOf(email)>=0){
+    return {
+      id: 'g_'+email.replace(/[^a-z0-9]/g,'_'),
+      name: authUser.displayName || email,
+      email: email,
+      role: 'admin',
+      avatar: googleInitials(authUser.displayName,email)
+    };
+  }
+  return null;
+}
+
+// A sessao aceita precisa ter sido criada pelo provedor Google. Isso impede
+// que uma conta antiga de e-mail/senha do Firebase continue valendo depois da
+// migracao (o provedor de e-mail/senha pode ser desativado no console).
+function isGoogleAuthUser(authUser){
+  try{
+    var providers=(authUser&&authUser.providerData)||[];
+    return providers.some(function(p){ return p && p.providerId==='google.com'; });
+  }catch(e){ return false; }
+}
+
+// Conclui a sessao Google: confere se o e-mail pode entrar, guarda o usuario
+// atual e (se estiver na tela de login) abre o painel.
+function applyGoogleSession(authUser){
+  if(!authUser) return Promise.resolve(false);
+  if(!isGoogleAuthUser(authUser)){
+    var hadSession=!!DB.currentUser();
+    DB.setCurrentUser(null);
+    try{ firebase.auth().signOut().catch(function(){}); }catch(e){}
+    renderUserMenu();
+    if(hadSession) showToast('Sessão encerrada. Entre novamente com sua conta Google.','warn');
+    return Promise.resolve(false);
+  }
+  // O cadastro de usuarios vem do Firestore. Espera a lista para nao barrar
+  // um login valido quando a pagina recarrega apos o redirecionamento.
+  var waitUsers=null;
+  try{ waitUsers=DB._ensureData(['users']); }catch(e){}
+  return Promise.resolve(waitUsers).catch(function(){}).then(function(){
+    var u=resolveGoogleUser(authUser);
+    if(!u){
+      var wasLogged=!!DB.currentUser();
+      DB.setCurrentUser(null);
+      try{ firebase.auth().signOut().catch(function(){}); }catch(e){}
+      renderUserMenu();
+      if(State.view==='login'){
+        showLoginError('A conta '+authUser.email+' nao tem acesso ao painel. Use uma conta autorizada pela Agrovel.');
+      }else if(wasLogged){
+        showToast('Sessão encerrada: conta sem acesso ao painel.','error');
+      }
+      return false;
+    }
+    DB.setCurrentUser(u);
+    renderUserMenu();
+    if(State.view==='login'){
+      showToast('Bem-vindo, '+String(u.name||'').split(' ')[0]+'!');
+      if(u.role==='guest') navigate('catalog');
+      else navigate('admin');
+    }
+    return true;
+  });
+}
+
+function initAuth(){
+  // So carrega o modulo de auth se houver sessao Firebase persistida ou um
+  // redirecionamento do login Google pendente; visitantes comuns do catalogo
+  // nao baixam os ~132KB do firebase-auth.
+  try{
+    var hasSession=Object.keys(localStorage).some(function(k){
+      return k.indexOf('firebase:')===0 || k.indexOf('firebaseAuth')===0;
+    });
     if(!hasSession) return;
   }catch(e){ return; }
   ensureFirebaseAuth().then(function(){
     if(!fbAuthAvailable()) return;
     try{ firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function(){}); }catch(e){}
+    // Retorno do login por redirecionamento (fallback de navegadores que
+    // bloqueiam popup, como Safari/iOS e WebViews de apps).
+    try{
+      firebase.auth().getRedirectResult().then(function(result){
+        if(result && result.user) applyGoogleSession(result.user);
+      }).catch(function(err){ handleGoogleLoginError(err); });
+    }catch(e){}
     try{
       firebase.auth().onAuthStateChanged(function(user){
-        if(user){
-          const u=DB.users().find(function(x){return x.email===user.email});
-          if(u){DB.setCurrentUser(u);renderUserMenu();}
-          else{firebase.auth().signOut().catch(function(){});}
-        }else if(!DB.currentUser()){
-          renderUserMenu();
-        }
+        if(user){ applyGoogleSession(user); }
+        else if(!DB.currentUser()){ renderUserMenu(); }
       });
     }catch(e){}
   });
 }
-async function doLogin(e){
-  e.preventDefault();
-  await ensureFirebaseAuth();
-  const f=new FormData(e.target);
-  const users=DB.users();
-  const u=users.find(function(x){return x.email===f.get('email')&&x.password===f.get('password')});
-  if(!u){showLoginError('E-mail ou senha incorretos.');return}
-  const email=f.get('email'),pass=f.get('password');
-  if(fbAuthAvailable()){
-    try{
-      try{
-        await firebase.auth().signInWithEmailAndPassword(email,pass);
-      }catch(err){
-        if(err.code==='auth/user-not-found'){
-          try{
-            await firebase.auth().createUserWithEmailAndPassword(email,pass);
-          }catch(err2){
-            if(err2.code==='auth/email-already-in-use'){
-              await firebase.auth().signInWithEmailAndPassword(email,pass);
-            }else{throw err2}
-          }
-        }else if(err.code==='auth/wrong-password'||err.code==='auth/invalid-credential'||err.code==='auth/user-disabled'){
-          showLoginError('Senha incorreta ou conta desativada.');return;
-        }else{throw err}
-      }
-    }catch(err){
-      console.error('FB auth error',err);
-      showLoginError('Erro ao autenticar no Firebase. Verifique a conexao ou se o login com e-mail/senha esta habilitado no console.');
+
+// Popup funciona na maioria dos navegadores; no iOS/Safari e em WebViews o
+// redirecionamento e mais confiavel (o popup costuma ser bloqueado).
+function googleLoginUseRedirect(){
+  try{
+    var ua=navigator.userAgent||'';
+    if(/iPhone|iPad|iPod/i.test(ua)) return true;
+    if(window.navigator && window.navigator.standalone) return true;
+    if(/Android/i.test(ua) && /; wv\)/i.test(ua)) return true;
+  }catch(e){}
+  return false;
+}
+
+function handleGoogleLoginError(err){
+  var code=(err&&err.code)||'';
+  console.error('Google login error',err);
+  if(code==='auth/popup-closed-by-user'||code==='auth/cancelled-popup-request'||code==='auth/user-cancelled') return;
+  var msg='Nao foi possivel entrar com o Google. Tente novamente.';
+  if(code==='auth/unauthorized-domain'){
+    msg='Este dominio ainda nao esta autorizado no Firebase. Adicione-o em Authentication > Settings > Dominios autorizados.';
+  }else if(code==='auth/operation-not-allowed'){
+    msg='O login com Google ainda nao esta ativado. Ative o provedor Google em Authentication > Metodo de login no Firebase Console.';
+  }else if(code==='auth/network-request-failed'){
+    msg='Falha de conexao. Verifique sua internet e tente novamente.';
+  }else if(code==='auth/internal-error'){
+    msg='Erro interno do Google. Tente novamente em alguns instantes.';
+  }
+  showLoginError(msg);
+}
+
+async function doGoogleLogin(){
+  var btn=document.getElementById('google-login-btn');
+  var original=btn?btn.innerHTML:'';
+  if(btn){ btn.disabled=true; btn.innerHTML='<i class="fas fa-spinner fa-spin"></i><span>Conectando...</span>'; }
+  clearLoginError();
+  try{
+    await ensureFirebaseAuth();
+    if(!fbAuthAvailable()){
+      showLoginError('Nao foi possivel carregar o login do Google. Verifique sua conexao e tente novamente.');
       return;
     }
+    var provider=new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({prompt:'select_account'});
+    if(googleLoginUseRedirect()){
+      await firebase.auth().signInWithRedirect(provider);
+      return; // a pagina recarrega e initAuth conclui o login
+    }
+    var result;
+    try{
+      result=await firebase.auth().signInWithPopup(provider);
+    }catch(err){
+      var c=(err&&err.code)||'';
+      if(c==='auth/popup-blocked'||c==='auth/operation-not-supported-in-this-environment'||c==='auth/web-storage-unsupported'){
+        await firebase.auth().signInWithRedirect(provider);
+        return;
+      }
+      throw err;
+    }
+    if(result && result.user) await applyGoogleSession(result.user);
+  }catch(err){
+    handleGoogleLoginError(err);
+  }finally{
+    if(btn){ btn.disabled=false; btn.innerHTML=original; }
   }
-  DB.setCurrentUser(u);
-  showToast('Bem-vindo, '+u.name+'!');
-  if(u.role==='guest') navigate('catalog');
-  else navigate('admin');
 }
 function logout(){if(fbAuthAvailable()){try{firebase.auth().signOut()}catch(e){}}
   DB.setCurrentUser(null);navigate('catalog');showToast('Ate logo!')}
