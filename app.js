@@ -3028,7 +3028,7 @@ function newsLd(n,route,fallbackImage){
     url:url,
     mainEntityOfPage:{'@type':'WebPage','@id':url},
     inLanguage:'pt-BR',
-    author:{'@type':'Person',name:n.author||'Equipe Agrovel'},
+    author:{'@type':'Person',name:BLOG_AUTHOR_NAME},
     publisher:{'@type':'Organization',name:'Agrovel',logo:{'@type':'ImageObject',url:AGROVEL_ORIGIN+'/img/logo.webp'}}
   };
   var d1=new Date(n.createdAt);
@@ -5655,6 +5655,9 @@ function logout(){if(fbAuthAvailable()){try{firebase.auth().signOut()}catch(e){}
 // ============================================================
 // VIEW: BLOG (AgrovelInforma)
 // ============================================================
+// Assinatura fixa das publicacoes do blog. Nao depende de quem esta logado:
+// o nome exibido no menu do painel continua sendo o do usuario.
+var BLOG_AUTHOR_NAME='Agrovel';
 function esc(s){
   return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
@@ -5947,8 +5950,8 @@ function renderBlogPost(id){
         '<h1 class="text-2xl md:text-4xl font-extrabold text-gray-900 leading-tight mb-4">'+esc(n.title)+'</h1>'+
         '<div class="flex items-center justify-between flex-wrap gap-3 mb-6 pb-6 border-b border-green-100">'+
           '<div class="flex items-center gap-3">'+
-            '<div class="w-10 h-10 bg-green-600 rounded-full flex items-center justify-center text-white font-bold text-sm">'+esc((n.author||'Agrovel').charAt(0).toUpperCase())+'</div>'+
-            '<div><div class="text-sm font-semibold text-gray-800">'+esc(n.author||'Equipe Agrovel')+'</div><div class="text-xs text-gray-400">'+newsDate(n.createdAt)+' &bull; '+readingMinutes(n.content)+' min de leitura</div></div>'+
+            '<div class="w-10 h-10 bg-green-600 rounded-full flex items-center justify-center text-white font-bold text-sm">'+esc(BLOG_AUTHOR_NAME.charAt(0).toUpperCase())+'</div>'+
+            '<div><div class="text-sm font-semibold text-gray-800">'+esc(BLOG_AUTHOR_NAME)+'</div><div class="text-xs text-gray-400">'+newsDate(n.createdAt)+' &bull; '+readingMinutes(n.content)+' min de leitura</div></div>'+
           '</div>'+
           '<div class="flex items-center gap-2">'+
             '<span class="text-xs text-gray-400"><i class="fas fa-eye mr-1"></i>'+(n.views||0)+' visualiza\u00e7\u00f5es</span>'+
@@ -8533,7 +8536,7 @@ function saveNews(e,id){
     }
     showToast('Not\u00edcia atualizada com sucesso!');
   } else {
-    news.unshift(Object.assign({id:'n'+genId()},data,{author:DB.currentUser()?DB.currentUser().name:'Equipe Agrovel',views:0,createdAt:new Date().toISOString()}));
+    news.unshift(Object.assign({id:'n'+genId()},data,{author:BLOG_AUTHOR_NAME,views:0,createdAt:new Date().toISOString()}));
     showToast('Not\u00edcia cadastrada com sucesso!');
   }
   if(DB.setNews(news)) switchAdminSection('news');

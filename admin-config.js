@@ -9,5 +9,5 @@
 // Para liberar outra pessoa, acrescente o e-mail Google dela abaixo.
 // Nao e necessario senha: a identidade e confirmada pelo proprio Google.
 const GOOGLE_ALLOWED_EMAILS = [
-  'beto@agrovel.com'
+  'lol@email.com'
 ];
